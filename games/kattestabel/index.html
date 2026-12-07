@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Kattestabel — LRNify</title>
-<meta name="description" content="Stable puslespillkattene fra Katteform. Roter og speil pusene så de passer, og fyll hele rader for å få dem til å forsvinne.">
+<meta name="description" content="Stable fallende katter. Roter pusene så de passer, og fyll hele rader for å få dem til å forsvinne.">
 <link rel="canonical" href="https://lrnify.no/games/kattestabel/index.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -69,10 +69,6 @@
   kbd { font-family:'Nunito',sans-serif; font-weight:900; font-size:.78rem; background:#fff3df; border:2px solid var(--brown);
         border-bottom-width:4px; border-radius:7px; padding:1px 7px; white-space:nowrap; }
   .touch-note { font-weight:700; font-size:.85rem; color:var(--muted); margin-top:10px; }
-  details.teacher summary { font-weight:900; cursor:pointer; list-style:none; display:flex; gap:8px; align-items:center; }
-  details.teacher summary::-webkit-details-marker { display:none; }
-  details.teacher summary::before { content:'▸'; } details.teacher[open] summary::before { content:'▾'; }
-  details.teacher p { font-weight:700; font-size:.86rem; color:var(--muted); margin-top:8px; line-height:1.45; }
   .best-line { font-weight:800; color:var(--muted); font-size:.9rem; }
 
   /* ── Spill ── */
@@ -90,11 +86,10 @@
   .side .btn-secondary { width:100%; }
   .stat-row { display:contents; }
   .pause-short { display:none; }
-  .transform-count { font-weight:800; font-size:.8rem; color:var(--muted); line-height:1.4; }
 
   .controls { display:none; }
   body.touch .controls {
-    display:grid; grid-template-columns:repeat(6,1fr); gap:7px; max-width:520px; margin:12px auto 0;
+    display:grid; grid-template-columns:repeat(5,1fr); gap:7px; max-width:520px; margin:12px auto 0;
     padding-bottom:max(10px, env(safe-area-inset-bottom));
   }
   .ctl { min-height:56px; background:var(--card); border:3px solid var(--brown); border-radius:14px; box-shadow:0 4px 0 var(--brown);
@@ -102,7 +97,7 @@
          user-select:none; -webkit-user-select:none; touch-action:none; line-height:1; }
   .ctl small { font-size:.56rem; letter-spacing:.04em; margin-top:3px; }
   .ctl.on { transform:translateY(3px); box-shadow:0 1px 0 var(--brown); background:#fff1cf; }
-  .ctl.rot { background:#ede9fe; } .ctl.mir { background:#ccfbf1; } .ctl.drop { background:#ffe3a3; }
+  .ctl.rot { background:#ede9fe; } .ctl.drop { background:#ffe3a3; }
 
   .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:14px;
              background:rgba(255,246,232,.82); border-radius:18px; backdrop-filter:blur(2px); }
@@ -112,7 +107,6 @@
   .result-grid { display:grid; grid-template-columns:1fr auto; gap:3px 14px; font-weight:800; width:100%; text-align:left; font-size:.92rem; }
   .result-grid b { text-align:right; color:var(--brown); }
   .new-best { font-weight:900; color:#16a34a; }
-  .lesson { font-weight:700; font-size:.82rem; color:var(--muted); line-height:1.4; }
 
   .toast { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%); pointer-events:none;
            font-family:'Chewy',cursive; font-size:2rem; color:var(--brown); text-shadow:0 3px 0 #fff, 0 0 12px #fff;
@@ -126,7 +120,7 @@
     .side .panel { flex:1; padding:4px 7px; box-shadow:0 3px 0 var(--brown); }
     .side .panel .val { font-size:1.15rem; }
     .side .next-panel { flex:0 0 64px; padding:3px; }
-    .side .next-panel .lbl, .side .transform-panel { display:none; }
+    .side .next-panel .lbl { display:none; }
     .side .btn-secondary { width:auto; padding:4px 12px; font-size:1.1rem; }
     .pause-long { display:none; } .pause-short { display:inline; }
     header { padding:8px 14px; }
@@ -146,7 +140,7 @@
     <h1>Kattestabel</h1>
     <p class="tagline">Stable pusene. Fyll radene.</p>
     <div class="cat-parade" id="parade" aria-hidden="true"></div>
-    <p class="kicker">Kattene fra Katteform faller ned. Roter og speil dem så de passer, og fyll hele rader for å få dem til å forsvinne.</p>
+    <p class="kicker">Kattene faller ned. Roter dem så de passer, og fyll hele rader for å få dem til å forsvinne.</p>
     <button class="btn-primary" id="btnStart">🐾 Start</button>
     <p class="best-line" id="bestLine" hidden></p>
 
@@ -156,7 +150,6 @@
         <span><kbd>←</kbd> <kbd>→</kbd></span><span>Flytt katten</span>
         <span><kbd>↑</kbd> / <kbd>X</kbd></span><span>Roter 90° med klokka</span>
         <span><kbd>Z</kbd></span><span>Roter 90° mot klokka</span>
-        <span><kbd>S</kbd></span><span>Speil katten</span>
         <span><kbd>↓</kbd></span><span>Fall raskere</span>
         <span><kbd>Mellomrom</kbd></span><span>Slipp katten helt ned</span>
         <span><kbd>P</kbd></span><span>Pause</span>
@@ -164,11 +157,6 @@
       <p class="touch-note">På nettbrett og mobil: bruk knappene under brettet, eller dra på brettet og trykk for å rotere.</p>
     </div>
 
-    <details class="card teacher">
-      <summary>For læreren</summary>
-      <p>Brikkene er de samme pentominoene og heksominoene (fem og seks ruter) som i Katteform. For å få dem til å passe må elevene rotere og speile kattene, altså bruke kongruensavbildninger: katten skifter retning, men aldri form eller størrelse.</p>
-      <p>Etter hver runde ser elevene hvor mange rotasjoner og speilinger de brukte. Et fint samtaletema: hvilke katter ser like ut etter en speiling, og hvilke blir en «ny» brikke?</p>
-    </details>
   </div>
 </div>
 
@@ -195,7 +183,6 @@
             <span>Nivå</span><b id="rLevel">1</b>
             <span>Rekord</span><b id="rBest">0</b>
           </div>
-          <p class="lesson" id="rLesson"></p>
           <button class="btn-primary" id="btnAgain">Spill igjen</button>
         </div>
       </div>
@@ -205,8 +192,6 @@
       <div class="panel"><div class="lbl">Poeng</div><div class="val" id="vScore">0</div></div>
       <div class="panel"><div class="lbl">Rader</div><div class="val" id="vLines">0</div></div>
       <div class="panel"><div class="lbl">Nivå</div><div class="val" id="vLevel">1</div></div>
-      <div class="panel transform-panel"><div class="lbl">Avbildninger</div>
-        <div class="transform-count">⟳ <span id="vRot">0</span> rotasjoner<br>⇋ <span id="vMir">0</span> speilinger</div></div>
       <button class="btn-secondary" id="btnPause" aria-label="Pause"><span class="pause-long">Pause</span><span class="pause-short">II</span></button>
     </div>
   </div>
@@ -214,7 +199,6 @@
     <button class="ctl" data-act="left"  aria-label="Flytt venstre">◀</button>
     <button class="ctl" data-act="right" aria-label="Flytt høyre">▶</button>
     <button class="ctl rot" data-act="rot" aria-label="Roter">⟳<small>ROTER</small></button>
-    <button class="ctl mir" data-act="mir" aria-label="Speil">⇋<small>SPEIL</small></button>
     <button class="ctl" data-act="down" aria-label="Fall raskere">▼</button>
     <button class="ctl drop" data-act="drop" aria-label="Slipp">⤓<small>SLIPP</small></button>
   </div>
@@ -225,11 +209,9 @@
 
 /* ══════════════════════════════════════════════════════════════════════
    KATTESTABEL
-   Brikkene er kattene fra Katteform. Cellene er gitt i matematiske
-   koordinater (y opp) slik som i Katteform, og hver PNG er tegnet i den
-   kanoniske orienteringen. En brikkes orientering er en 2×2-matrise
-   (rotasjon/speiling) i skjermkoordinater (y ned); den samme matrisen
-   legges på bildet, så katten følger ekte rotasjon og speiling.
+   En brikkes orientering er en 2×2-rotasjonsmatrise i skjermkoordinater
+   (y ned). Den samme matrisen legges på kattebildet, så katten roterer
+   sammen med rutene sine.
    ══════════════════════════════════════════════════════════════════════ */
 
 const COLS = 12, ROWS = 20;
@@ -237,6 +219,16 @@ const PRE = 72;          // piksler per rute i forhåndstegnede kattebilder
 const MARGIN = 1;        // ekstra ruter rundt bildet (ører og haler stikker ut)
 const LOCK_MS = 500, CLEAR_MS = 320, MAX_LOCK_RESETS = 15;
 
+/* ── Klosser ──────────────────────────────────────────────────────────
+   Slik legger du til en ny kloss:
+     1. Legg bildet i denne mappen som cat-<navn>.png (kvadratisk, gjennomsiktig
+        bakgrunn). Katten tegnes i midten av bildet, i orienteringen under.
+     2. Legg til en linje her: rutene som [x, y], der y går OPPOVER (rad 0 er
+        nederst), og en farge til fotavtrykket bak katten.
+   Bildet skaleres slik at bildets bredde = den lengste siden av klossen,
+   sentrert over rutene. Alt annet (rotasjon, «neste», tilfeldig rekkefølge)
+   tar spillet seg av. Klosser kan ha hvor mange ruter som helst.
+   ──────────────────────────────────────────────────────────────────── */
 const SHAPES = {
   L:       { cells:[[0,0],[0,1],[0,2],[0,3],[1,0]],         color:'#f7a643' },
   trapp:   { cells:[[0,0],[0,1],[1,1],[1,2],[1,3]],         color:'#ff91b2' },
@@ -263,7 +255,6 @@ for (const k of SHAPE_KEYS) {
 const ID  = [1, 0, 0, 1];
 const ROT_CW  = [0, 1, -1, 0];
 const ROT_CCW = [0, -1, 1, 0];
-const MIRROR  = [-1, 0, 0, 1];
 function mul(A, B) {
   return [A[0]*B[0] + A[2]*B[1], A[1]*B[0] + A[3]*B[1],
           A[0]*B[2] + A[2]*B[3], A[1]*B[2] + A[3]*B[3]];
@@ -301,7 +292,7 @@ const boardCv = $('board'), ctx = boardCv.getContext('2d');
 const nextCv = $('next'), nctx = nextCv.getContext('2d');
 let C = 28, dpr = 1;
 let grid, insts, instId, cur, nextKey, bag;
-let score, lines, level, rots, mirs;
+let score, lines, level;
 let state = 'idle';     // idle | play | pause | over
 let dropAcc = 0, lockAcc = 0, lockResets = 0;
 let clearing = null;    // { rows, t }
@@ -317,7 +308,7 @@ function takeKey() { if (!bag.length) bag = shuffle(SHAPE_KEYS.slice()); return 
 function newGame() {
   grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
   insts = new Map(); instId = 0; bag = [];
-  score = 0; lines = 0; level = 1; rots = 0; mirs = 0;
+  score = 0; lines = 0; level = 1;
   clearing = null; dropAcc = 0;
   nextKey = takeKey();
   state = 'play';
@@ -375,7 +366,7 @@ function hardDrop() {
 }
 
 const KICKS = [[0,0],[-1,0],[1,0],[0,-1],[-2,0],[2,0],[-1,-1],[1,-1],[0,1],[0,-2]];
-function transform(T, isMirror) {
+function rotate(T) {
   if (!canAct()) return;
   const M = mul(T, cur.M), o = orient(cur.key, M);
   const bx = cur.x + Math.floor((cur.o.W - o.W) / 2);
@@ -383,8 +374,7 @@ function transform(T, isMirror) {
   for (const [kx, ky] of KICKS) {
     if (!collides(o, bx + kx, by + ky)) {
       cur.M = M; cur.o = o; cur.x = bx + kx; cur.y = by + ky;
-      if (isMirror) mirs++; else rots++;
-      touchedLock(); updateHud();
+      touchedLock();
       return;
     }
   }
@@ -442,8 +432,6 @@ function gameOver() {
   $('rLevel').textContent = level;
   $('rBest').textContent = Math.max(best, score);
   $('newBest').hidden = !isBest || score === 0;
-  $('rLesson').textContent = 'Du brukte ' + rots + ' rotasjon' + (rots === 1 ? '' : 'er') + ' og ' + mirs
-    + ' speiling' + (mirs === 1 ? '' : 'er') + '. Kattene byttet retning, men aldri form eller størrelse.';
   $('overOverlay').hidden = false;
 }
 
@@ -455,7 +443,6 @@ function setPause(on) {
 /* ── HUD ── */
 function updateHud() {
   $('vScore').textContent = score; $('vLines').textContent = lines; $('vLevel').textContent = level;
-  $('vRot').textContent = rots; $('vMir').textContent = mirs;
 }
 function toast(text) {
   const t = document.createElement('div');
@@ -595,16 +582,15 @@ document.addEventListener('keydown', e => {
   else if (k === 'ArrowRight') move(1);
   else if (k === 'ArrowDown') softDrop();
   else if (e.repeat) return;
-  else if (k === 'ArrowUp' || k === 'x' || k === 'X') transform(ROT_CW, false);
-  else if (k === 'z' || k === 'Z') transform(ROT_CCW, false);
-  else if (k === 's' || k === 'S' || k === 'm' || k === 'M') transform(MIRROR, true);
+  else if (k === 'ArrowUp' || k === 'x' || k === 'X') rotate(ROT_CW);
+  else if (k === 'z' || k === 'Z') rotate(ROT_CCW);
   else if (k === ' ') hardDrop();
 });
 
 /* ── Knapper (berøring) ── */
 const ACTIONS = {
   left: () => move(-1), right: () => move(1), down: softDrop,
-  rot: () => transform(ROT_CW, false), mir: () => transform(MIRROR, true), drop: hardDrop,
+  rot: () => rotate(ROT_CW), drop: hardDrop,
 };
 const REPEAT = { left: true, right: true, down: true };
 document.querySelectorAll('.ctl').forEach(btn => {
@@ -641,7 +627,7 @@ boardCv.addEventListener('pointermove', e => {
 boardCv.addEventListener('pointerup', e => {
   if (!drag) return;
   const dt = performance.now() - drag.t, dy = e.clientY - drag.y, dx = e.clientX - drag.x;
-  if (drag.dist < 10 && dt < 300) transform(ROT_CW, false);
+  if (drag.dist < 10 && dt < 300) rotate(ROT_CW);
   else if (dy > 2 * C && dy / dt > 0.9 && Math.abs(dy) > Math.abs(dx) * 1.5) hardDrop();
   drag = null;
 });
