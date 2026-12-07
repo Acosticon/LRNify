@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Tonesvev (prototype) – LRNify</title>
+<meta name="description" content="Syng riktig tone for å styre fuglen, fisken eller romskipet gjennom portene. Laget for hele klassen på tavla.">
+<style>
+  :root{ --ink:#f3f6ff; --muted:#a9b6d6; --accent:#ffc24d; --panel:rgba(12,18,36,.86); --line:#34446b; }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; overflow:hidden; background:#0b1020; color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  canvas{ position:fixed; inset:0; width:100%; height:100%; display:block; }
+
+  .overlay{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(5,9,20,.55); backdrop-filter:blur(3px); padding:20px; z-index:5; }
+  .overlay[hidden]{ display:none; }
+  .card{ background:var(--panel); border:2px solid var(--line); border-radius:22px; padding:26px 28px;
+    max-width:880px; width:100%; max-height:100%; overflow:auto; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  h1{ margin:0 0 4px; font-size:clamp(2rem,6vw,3rem); font-weight:900; color:var(--accent); }
+  .beta{ font-size:.8rem; background:#ff7a59; color:#fff; border-radius:999px; padding:3px 10px;
+    vertical-align:middle; margin-left:8px; font-weight:800; letter-spacing:.04em; }
+  p.lead{ color:var(--muted); margin:0 0 18px; line-height:1.5; font-size:1.05rem; }
+  .row{ margin:12px 0; }
+  .grid{ display:grid; grid-template-columns:1fr; column-gap:28px; }
+  @media (min-width:900px){ .grid{ grid-template-columns:1fr 1fr; } }
+  .row > .lbl{ display:block; font-weight:800; margin-bottom:6px; }
+  .seg{ display:flex; flex-wrap:wrap; gap:8px; }
+  .seg button{ font:inherit; font-weight:700; color:var(--ink); background:rgba(255,255,255,.06);
+    border:2px solid var(--line); border-radius:12px; padding:10px 14px; cursor:pointer; min-height:48px; }
+  .seg button[aria-pressed="true"]{ border-color:var(--accent); background:rgba(255,194,77,.16); }
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:20px; }
+  .btn{ font:inherit; font-weight:900; font-size:1.15rem; border:0; border-radius:14px; padding:14px 22px;
+    cursor:pointer; min-height:56px; }
+  .btn.primary{ background:var(--accent); color:#2a1a00; }
+  .btn.ghost{ background:transparent; color:var(--ink); border:2px solid var(--line); }
+  .small{ color:#7f8fb5; font-size:.85rem; line-height:1.5; margin-top:16px; }
+  .err{ color:#ff9b87; font-weight:700; margin-top:12px; }
+
+  .hud{ position:fixed; top:12px; right:14px; display:flex; gap:8px; z-index:4; }
+  .hud button{ font:inherit; font-weight:800; color:var(--ink); background:var(--panel); border:2px solid var(--line);
+    border-radius:12px; padding:8px 12px; cursor:pointer; min-height:44px; }
+
+  #debug{ position:fixed; left:12px; bottom:12px; z-index:4; background:var(--panel); border:2px solid var(--line);
+    border-radius:14px; padding:12px 14px; font-size:.9rem; width:290px; line-height:1.5; }
+  #debug[hidden]{ display:none; }
+  #debug .meter{ height:10px; background:#1b2542; border-radius:6px; overflow:hidden; position:relative; }
+  #debug .meter i{ position:absolute; left:0; top:0; bottom:0; background:#5fd38d; }
+  #debug .meter b{ position:absolute; top:-2px; bottom:-2px; width:2px; background:#ff7a59; }
+  #debug label{ display:block; margin-top:8px; }
+  #debug input{ width:100%; }
+  #debug .big{ font-size:1.4rem; font-weight:900; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <button id="btnPause" type="button" hidden>⏸ Pause</button>
+  <button id="btnDebug" type="button">🎛 Måler</button>
+  <button id="btnFull" type="button">⛶</button>
+</div>
+
+<div id="debug" hidden>
+  <div class="big" id="dbNote">–</div>
+  <div id="dbHz">– Hz</div>
+  <div>Volum</div>
+  <div class="meter"><i id="dbVol"></i><b id="dbVolT"></b></div>
+  <div>Klarhet (hvor tydelig tonen er)</div>
+  <div class="meter"><i id="dbClar"></i><b id="dbClarT"></b></div>
+  <label>Volumterskel <input id="slVol" type="range" min="0.002" max="0.08" step="0.001" value="0.012"></label>
+  <label>Klarhetsterskel <input id="slClar" type="range" min="0.3" max="0.95" step="0.01" value="0.5"></label>
+</div>
+
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <h1>Tonesvev <span class="beta">PROTOTYPE</span></h1>
+    <p class="lead">Klassen synger sammen og styrer figuren opp og ned. Syng tonen på porten for å komme gjennom.
+      Det spiller ingen rolle om dere synger lyst eller mørkt, bare tonen er riktig.</p>
+
+    <div class="grid">
+    <div class="row"><span class="lbl">Figur</span>
+      <div class="seg" data-key="theme">
+        <button type="button" data-val="bird" aria-pressed="true">🐦 Fugl</button>
+        <button type="button" data-val="fish">🐟 Fisk</button>
+        <button type="button" data-val="ship">🚀 Romskip</button>
+      </div></div>
+
+    <div class="row"><span class="lbl">Toner</span>
+      <div class="seg" data-key="lanes">
+        <button type="button" data-val="3" aria-pressed="true">3 toner (do re mi)</button>
+        <button type="button" data-val="5">5 toner (do re mi so la)</button>
+      </div></div>
+
+    <div class="row"><span class="lbl">Grunntone (do)</span>
+      <div class="seg" data-key="root">
+        <button type="button" data-val="60">C</button>
+        <button type="button" data-val="62" aria-pressed="true">D</button>
+        <button type="button" data-val="64">E</button>
+        <button type="button" data-val="65">F</button>
+        <button type="button" data-val="67">G</button>
+      </div></div>
+
+    <div class="row"><span class="lbl">Hvor nøyaktig må dere synge?</span>
+      <div class="seg" data-key="tol">
+        <button type="button" data-val="1.4" aria-pressed="true">Romslig</button>
+        <button type="button" data-val="0.9">Normal</button>
+        <button type="button" data-val="0.55">Krevende</button>
+      </div></div>
+
+    <div class="row"><span class="lbl">Tempo</span>
+      <div class="seg" data-key="speed">
+        <button type="button" data-val="slow" aria-pressed="true">Rolig</button>
+        <button type="button" data-val="normal">Normal</button>
+      </div></div>
+
+    <div class="row"><span class="lbl">Notenavn</span>
+      <div class="seg" data-key="names">
+        <button type="button" data-val="solfa" aria-pressed="true">do re mi</button>
+        <button type="button" data-val="letter">C D E</button>
+        <button type="button" data-val="both">Begge</button>
+      </div></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="btnStart" type="button">🎤 Start med mikrofon</button>
+      <button class="btn ghost" id="btnTest" type="button">🖱 Test uten mikrofon</button>
+    </div>
+    <div class="err" id="err" hidden></div>
+    <p class="small">Lyden analyseres bare i nettleseren. Ingenting tas opp, lagres eller sendes.
+      Spillet spiller tonen før hver port. Mens den spilles, lytter ikke spillet.
+      Trykk på «🎛 Måler» for å se hva mikrofonen hører. Mellomrom = pause.</p>
+  </div>
+</div>
+
+<div class="overlay" id="endScreen" hidden>
+  <div class="card" style="text-align:center">
+    <h1 id="endTitle">Bra sunget!</h1>
+    <p class="lead" id="endText"></p>
+    <div class="actions" style="justify-content:center">
+      <button class="btn primary" id="btnAgain" type="button">Spill igjen</button>
+      <button class="btn ghost" id="btnMenu" type="button">Innstillinger</button>
+    </div>
+  </div>
+</div>
+
+<script src="pitch.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ---------- Innstillinger ---------- */
+var settings = { theme:'bird', lanes:'3', root:'62', tol:'1.4', speed:'slow', names:'solfa' };
+document.querySelectorAll('.seg').forEach(function(seg){
+  seg.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    seg.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed', x===b ? 'true':'false'); });
+    settings[seg.dataset.key] = b.dataset.val;
+  });
+});
+
+var NOTE_NAMES = ['C','Ciss','D','Diss','E','F','Fiss','G','Giss','A','B','H'];
+var SOLFA = {0:'do',2:'re',4:'mi',5:'fa',7:'so',9:'la',11:'ti'};
+
+/* ---------- Tilstand ---------- */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+var W=0, H=0, DPR=1;
+function resize(){ DPR=Math.min(2, window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize', resize); resize();
+
+var cfg, lanes, sMin, sMax;
+var mode = 'menu';          // menu | play | paused | end
+var useMic = false;
+var audioCtx=null, analyser=null, micStream=null, timeBuf=null;
+var refUntil = 0;           // ikke lytt mens referansetonen spilles
+var volThr = 0.012, clarThr = 0.5;
+
+var player = { s:0, vis:0, lastVoiced:-10, trail:[] };
+var recent = [];            // siste gyldige tonehøyder (halvtoner over do)
+var gates = [], gateCount=0, hits=0, misses=0, streak=0, bestStreak=0;
+var nextSpawn=0, worldT=0, lastLane=-1, sameCount=0;
+var particles=[], decor=[];
+var pointerS = null;        // testmodus
+var flash = { t:0, good:true };
+var lastReading = null;
+
+function buildConfig(){
+  var n = +settings.lanes;
+  lanes = n===3 ? [0,2,4] : [0,2,4,7,9];
+  sMin = -2; sMax = lanes[lanes.length-1] + 2;
+  var slow = settings.speed==='slow';
+  cfg = {
+    root:+settings.root, tol:+settings.tol, theme:settings.theme,
+    crossTime: slow ? 6.5 : 4.8,   // sekunder fra høyre kant til figuren
+    spacing:   slow ? 4.2 : 3.2,   // sekunder mellom portene
+    total: 12
+  };
+}
+
+/* ---------- Koordinater ---------- */
+function yOf(s){ var pad=H*0.1; return H - pad - (s - sMin)/(sMax - sMin)*(H - 2*pad); }
+function sOfY(y){ var pad=H*0.1; return sMin + (H - pad - y)/(H - 2*pad)*(sMax - sMin); }
+function playerX(){ return W*0.24; }
+function gateW(){ return Math.max(60, W*0.065); }
+function laneLabel(semi){
+  var letter = NOTE_NAMES[(cfg.root + semi) % 12];
+  if(settings.names==='solfa') return SOLFA[semi];
+  if(settings.names==='letter') return letter;
+  return SOLFA[semi] + ' · ' + letter;
+}
+
+/* Gjør om frekvens til "halvtoner over do", uten å bry seg om oktav. */
+function freqToS(f){
+  var midi = Pitch.freqToMidi(f);
+  var c = ((midi - cfg.root) % 12 + 12) % 12;        // 0..12
+  var top = lanes[lanes.length-1];
+  var fold = top + (12 - top)/2;                     // midt i "hullet" over øverste tone
+  if(c > fold) c -= 12;
+  return c;
+}
+
+/* ---------- Lyd ---------- */
+function ensureAudio(){
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+}
+async function startMic(){
+  ensureAudio();
+  micStream = await navigator.mediaDevices.getUserMedia({ audio:{
+    echoCancellation:false, noiseSuppression:false, autoGainControl:false }, video:false });
+  var src = audioCtx.createMediaStreamSource(micStream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  src.connect(analyser);
+  timeBuf = new Float32Array(analyser.fftSize);
+}
+function playTone(semi, dur){
+  if(!audioCtx) return;
+  var t = audioCtx.currentTime;
+  var f = Pitch.midiToFreq(cfg.root + semi);
+  var g = audioCtx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.22, t+0.04);
+  g.gain.setValueAtTime(0.22, t+dur-0.15);
+  g.gain.linearRampToValueAtTime(0, t+dur);
+  g.connect(audioCtx.destination);
+  [[1,'triangle',1],[2,'sine',0.25]].forEach(function(p){
+    var o = audioCtx.createOscillator(); o.type=p[1]; o.frequency.value=f*p[0];
+    var og = audioCtx.createGain(); og.gain.value=p[2]; o.connect(og); og.connect(g);
+    o.start(t); o.stop(t+dur+0.05);
+  });
+  refUntil = performance.now() + dur*1000 + 200;
+}
+function blip(good){
+  if(!audioCtx) return;
+  var t=audioCtx.currentTime, o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type = good?'sine':'square';
+  o.frequency.setValueAtTime(good?880:160, t);
+  o.frequency.exponentialRampToValueAtTime(good?1320:110, t+0.15);
+  g.gain.setValueAtTime(good?0.08:0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t+0.2);
+  o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+0.22);
+  refUntil = Math.max(refUntil, performance.now()+260);
+}
+
+/* ---------- Lytting ---------- */
+function listen(now){
+  if(!analyser) return null;
+  analyser.getFloatTimeDomainData(timeBuf);
+  var r = Pitch.detectPitch(timeBuf, audioCtx.sampleRate, { minFreq:75, maxFreq:1100 });
+  lastReading = r;
+  if(now < refUntil) return null;
+  if(r.rms < volThr || r.clarity < clarThr || !r.freq) return null;
+  return freqToS(r.freq);
+}
+
+/* ---------- Spillflyt ---------- */
+function newRound(){
+  buildConfig();
+  gates=[]; gateCount=0; hits=0; misses=0; streak=0; bestStreak=0;
+  worldT=0; nextSpawn=1.2; lastLane=-1; sameCount=0; particles=[]; recent=[];
+  player.s = lanes[0]; player.vis = lanes[0]; player.trail=[];
+  makeDecor();
+  mode='play';
+  document.getElementById('btnPause').hidden=false;
+  // Gi klassen grunntonen først.
+  setTimeout(function(){ if(mode==='play') playTone(0, 1.2); }, 200);
+}
+function pickLane(){
+  var i;
+  if(lastLane<0) i = 0;
+  else {
+    var opts=[];
+    for(var k=0;k<lanes.length;k++){
+      var d=Math.abs(k-lastLane);
+      var w = d===0 ? (sameCount>=1?0:1) : d===1 ? 4 : d===2 ? 1.5 : 0.5;
+      for(var q=0;q<w*2;q++) opts.push(k);
+    }
+    i = opts[Math.floor(Math.random()*opts.length)];
+  }
+  sameCount = (i===lastLane) ? sameCount+1 : 0;
+  lastLane = i;
+  return i;
+}
+function spawnGate(){
+  var li = pickLane();
+  var g = { semi:lanes[li], x:W+gateW(), state:'coming', touched:false, announced:false, id:gateCount++ };
+  gates.push(g);
+  // Første port annonseres med en gang; de neste når forrige port er passert.
+  if(g.id===0){ g.announced=true; setTimeout(function(){ if(mode==='play') playTone(g.semi, 0.9); }, 1600); }
+}
+function speedPx(){ return (W + gateW() - playerX()) / cfg.crossTime; }
+
+function update(dt, now){
+  worldT += dt;
+
+  // Styring
+  var s = null;
+  if(useMic) s = listen(now);
+  else if(pointerS!==null) s = pointerS;
+  if(s!==null){
+    recent.push(s); if(recent.length>7) recent.shift();
+    var sorted = recent.slice().sort(function(a,b){return a-b;});
+    player.s = sorted[Math.floor(sorted.length/2)];
+    player.lastVoiced = worldT;
+  } else {
+    if(worldT - player.lastVoiced > 0.35){
+      recent.length = 0;
+      player.s = Math.max(sMin+0.3, player.s - dt*0.9);   // synker sakte når det er stille
+    }
+  }
+  player.vis += (player.s - player.vis) * Math.min(1, dt*9);
+  player.trail.push({x:0, s:player.vis}); if(player.trail.length>40) player.trail.shift();
+
+  // Porter
+  if(gateCount < cfg.total){
+    nextSpawn -= dt;
+    if(nextSpawn<=0){ spawnGate(); nextSpawn = cfg.spacing; }
+  }
+  var v = speedPx(), px=playerX(), gw=gateW();
+  for(var i=0;i<gates.length;i++){
+    var g=gates[i];
+    g.x -= v*dt;
+    var inside = px > g.x - gw/2 && px < g.x + gw/2;
+    if(inside){
+      g.state='inside';
+      if(Math.abs(player.vis - g.semi) > cfg.tol && !g.touched){
+        g.touched=true; misses++; streak=0; flash={t:0.5,good:false}; blip(false);
+        burst(px, yOf(player.vis), '#ff7a59', 14);
+      }
+    } else if(g.state==='inside'){
+      g.state='passed';
+      if(!g.touched){ hits++; streak++; bestStreak=Math.max(bestStreak,streak); flash={t:0.5,good:true}; blip(true);
+        burst(px, yOf(player.vis), '#ffe08a', 22); }
+      var nx = gates[i+1];
+      if(nx && !nx.announced){ nx.announced=true;
+        setTimeout(function(sem){ return function(){ if(mode==='play') playTone(sem, 0.9); }; }(nx.semi), 350); }
+    }
+  }
+  gates = gates.filter(function(g){ return g.x > -gw*2; });
+
+  for(var p=particles.length-1;p>=0;p--){ var q=particles[p]; q.life-=dt; q.x+=q.vx*dt; q.y+=q.vy*dt; q.vy+=200*dt;
+    if(q.life<=0) particles.splice(p,1); }
+  decor.forEach(function(d){ d.x -= v*d.par*dt; if(d.x < -60) { d.x = W + Math.random()*80; d.y=Math.random()*H; } });
+  if(flash.t>0) flash.t-=dt;
+
+  if(gateCount>=cfg.total && gates.length===0) endRound();
+}
+function burst(x,y,color,n){
+  for(var i=0;i<n;i++){ var a=Math.random()*Math.PI*2, sp=80+Math.random()*220;
+    particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,life:0.6+Math.random()*0.4,color:color}); }
+}
+function endRound(){
+  mode='end';
+  document.getElementById('btnPause').hidden=true;
+  var pct = hits/cfg.total;
+  document.getElementById('endTitle').textContent = pct>=0.9 ? 'Fantastisk kor! 🎉' : pct>=0.6 ? 'Bra sunget! 🎶' : 'Godt forsøk! 🎵';
+  document.getElementById('endText').textContent = 'Dere kom gjennom ' + hits + ' av ' + cfg.total +
+    ' porter. Lengste rekke: ' + bestStreak + '.';
+  document.getElementById('endScreen').hidden=false;
+}
+
+/* ---------- Tegning ---------- */
+var THEMES = {
+  bird:{ sky:['#7cc7ff','#d8f1ff'], wall:'#3fa75a', wallEdge:'#2b7d41', lane:'rgba(20,50,90,.22)', text:'#0e2a4a', decor:'cloud' },
+  fish:{ sky:['#0a3d66','#1f8fb8'], wall:'#e8726a', wallEdge:'#b84d47', lane:'rgba(255,255,255,.18)', text:'#e9f8ff', decor:'bubble' },
+  ship:{ sky:['#05060f','#1a1640'], wall:'#6e7b99', wallEdge:'#4b5570', lane:'rgba(255,255,255,.16)', text:'#e6ebff', decor:'star' }
+};
+function makeDecor(){
+  decor=[]; var n = cfg.theme==='ship'?90 : cfg.theme==='fish'?30 : 8;
+  for(var i=0;i<n;i++) decor.push({x:Math.random()*W, y:Math.random()*H, r: cfg.theme==='bird'? 30+Math.random()*40 : 1+Math.random()*3,
+    par: cfg.theme==='bird'? 0.25+Math.random()*0.2 : 0.1+Math.random()*0.5});
+}
+function draw(){
+  var th = THEMES[cfg ? cfg.theme : 'bird'];
+  var gr = ctx.createLinearGradient(0,0,0,H); gr.addColorStop(0,th.sky[0]); gr.addColorStop(1,th.sky[1]);
+  ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
+  if(!cfg) return;
+
+  // Pynt
+  decor.forEach(function(d){
+    if(th.decor==='cloud'){ ctx.fillStyle='rgba(255,255,255,.75)';
+      ctx.beginPath(); ctx.arc(d.x,d.y*0.8,d.r,0,7); ctx.arc(d.x+d.r*0.9,d.y*0.8+6,d.r*0.75,0,7); ctx.arc(d.x-d.r*0.9,d.y*0.8+8,d.r*0.65,0,7); ctx.fill(); }
+    else if(th.decor==='bubble'){ ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(d.x,d.y,d.r*2.5,0,7); ctx.stroke(); }
+    else { ctx.fillStyle='rgba(255,255,255,'+(0.3+d.par)+')'; ctx.fillRect(d.x,d.y,d.r,d.r); }
+  });
+
+  // Tonelinjer
+  var next = null; for(var i=0;i<gates.length;i++){ if(gates[i].state!=='passed'){ next=gates[i]; break; } }
+  ctx.font = '800 '+Math.round(Math.max(18,H*0.034))+'px system-ui,sans-serif';
+  ctx.textBaseline='middle';
+  lanes.forEach(function(semi){
+    var y=yOf(semi), isNext = next && next.semi===semi;
+    ctx.strokeStyle = isNext ? 'rgba(255,214,90,.85)' : th.lane; ctx.lineWidth = isNext?3:2;
+    ctx.setLineDash([10,12]); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = isNext ? '#ffd65a' : th.text; ctx.globalAlpha = isNext?1:0.75;
+    ctx.fillText(laneLabel(semi), 14, y-18); ctx.globalAlpha=1;
+  });
+
+  // Porter
+  var gw=gateW(), tol=cfg.tol;
+  gates.forEach(function(g){
+    var top = yOf(g.semi + tol), bot = yOf(g.semi - tol), x=g.x-gw/2;
+    ctx.fillStyle = g.touched ? '#9a5b5b' : th.wall;
+    roundRect(x, -20, gw, top+20, 12); ctx.fill();
+    roundRect(x, bot, gw, H-bot+20, 12); ctx.fill();
+    ctx.fillStyle = th.wallEdge;
+    ctx.fillRect(x-6, top-18, gw+12, 18); ctx.fillRect(x-6, bot, gw+12, 18);
+    if(g.state!=='passed'){
+      ctx.fillStyle='rgba(255,255,255,.92)';
+      ctx.font='900 '+Math.round(Math.max(20,H*0.04))+'px system-ui,sans-serif'; ctx.textAlign='center';
+      ctx.fillText(laneLabel(g.semi), g.x, (top+bot)/2); ctx.textAlign='left';
+    }
+  });
+
+  // Spor + figur
+  var px=playerX();
+  for(var t=0;t<player.trail.length;t++){
+    var a=t/player.trail.length, tx = px - (player.trail.length-t)*6;
+    ctx.fillStyle='rgba(255,255,255,'+(a*0.35)+')';
+    ctx.beginPath(); ctx.arc(tx, yOf(player.trail[t].s), 3+a*4, 0, 7); ctx.fill();
+  }
+  drawPlayer(px, yOf(player.vis), Math.max(26, H*0.045));
+
+  particles.forEach(function(q){ ctx.globalAlpha=Math.max(0,q.life); ctx.fillStyle=q.color;
+    ctx.beginPath(); ctx.arc(q.x,q.y,4,0,7); ctx.fill(); });
+  ctx.globalAlpha=1;
+
+  // Poeng
+  ctx.fillStyle = th.text; ctx.font='900 '+Math.round(Math.max(22,H*0.045))+'px system-ui,sans-serif';
+  ctx.textAlign='center'; ctx.fillText('⭐ '+hits+'  ·  port '+Math.min(gateCount,cfg.total)+' / '+cfg.total, W/2, 36);
+  ctx.textAlign='left';
+
+  if(flash.t>0){ ctx.fillStyle = flash.good ? 'rgba(255,230,120,'+(flash.t*0.25)+')' : 'rgba(255,80,60,'+(flash.t*0.3)+')';
+    ctx.fillRect(0,0,W,H); }
+
+  if(useMic && performance.now()<refUntil && mode==='play'){
+    ctx.fillStyle='rgba(0,0,0,.35)'; roundRect(W/2-150, H-70, 300, 50, 25); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='800 20px system-ui,sans-serif'; ctx.textAlign='center';
+    ctx.fillText('🔊 Lytt …', W/2, H-45); ctx.textAlign='left';
+  }
+  if(mode==='paused'){ ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#fff'; ctx.font='900 64px system-ui,sans-serif'; ctx.textAlign='center'; ctx.fillText('Pause', W/2, H/2); ctx.textAlign='left'; }
+}
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function drawPlayer(x,y,r){
+  var tilt = Math.max(-0.5, Math.min(0.5, (player.s-player.vis)*-0.25));
+  ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
+  var th = cfg.theme;
+  if(th==='bird'){
+    ctx.fillStyle='#ffcf3a'; ctx.beginPath(); ctx.ellipse(0,0,r*1.1,r*0.9,0,0,7); ctx.fill();
+    var flap = Math.sin(worldT*14)*r*0.35;
+    ctx.fillStyle='#f0a81c'; ctx.beginPath(); ctx.ellipse(-r*0.25,flap*0.4,r*0.6,r*0.32,-0.4,0,7); ctx.fill();
+    ctx.fillStyle='#ff7a2f'; ctx.beginPath(); ctx.moveTo(r*0.95,-r*0.1); ctx.lineTo(r*1.55,r*0.1); ctx.lineTo(r*0.95,r*0.3); ctx.fill();
+    eye(r*0.45,-r*0.3,r);
+  } else if(th==='fish'){
+    var wig = Math.sin(worldT*10)*r*0.25;
+    ctx.fillStyle='#ff9a3c'; ctx.beginPath(); ctx.moveTo(-r*0.9,0); ctx.lineTo(-r*1.7,-r*0.7+wig); ctx.lineTo(-r*1.7,r*0.7+wig); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0,0,r*1.2,r*0.8,0,0,7); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillRect(-r*0.35,-r*0.75,r*0.22,r*1.5);
+    eye(r*0.6,-r*0.2,r);
+  } else {
+    ctx.fillStyle='rgba(255,'+(140+Math.random()*80|0)+',60,.9)';
+    ctx.beginPath(); ctx.moveTo(-r*1.1,-r*0.35); ctx.lineTo(-r*1.9-Math.random()*r*0.6,0); ctx.lineTo(-r*1.1,r*0.35); ctx.fill();
+    ctx.fillStyle='#e9eef8'; ctx.beginPath(); ctx.moveTo(r*1.5,0); ctx.quadraticCurveTo(r*0.6,-r*0.75,-r*1.1,-r*0.5);
+    ctx.lineTo(-r*1.1,r*0.5); ctx.quadraticCurveTo(r*0.6,r*0.75,r*1.5,0); ctx.fill();
+    ctx.fillStyle='#e0484f'; ctx.beginPath(); ctx.moveTo(-r*0.6,-r*0.55); ctx.lineTo(-r*1.2,-r*1.05); ctx.lineTo(-r*1.1,-r*0.45); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-r*0.6,r*0.55); ctx.lineTo(-r*1.2,r*1.05); ctx.lineTo(-r*1.1,r*0.45); ctx.fill();
+    ctx.fillStyle='#5ac8ff'; ctx.beginPath(); ctx.arc(r*0.45,0,r*0.28,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+function eye(x,y,r){ ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,r*0.26,0,7); ctx.fill();
+  ctx.fillStyle='#1b1b2a'; ctx.beginPath(); ctx.arc(x+r*0.07,y,r*0.13,0,7); ctx.fill(); }
+
+/* ---------- Måler ---------- */
+var dbg = document.getElementById('debug');
+function updateDebug(){
+  if(dbg.hidden) return;
+  var r = lastReading;
+  document.getElementById('dbVolT').style.left = Math.min(100, volThr/0.1*100)+'%';
+  document.getElementById('dbClarT').style.left = (clarThr*100)+'%';
+  if(!r){ document.getElementById('dbNote').textContent = useMic ? '…' : 'Testmodus (mus)'; return; }
+  document.getElementById('dbVol').style.width = Math.min(100, r.rms/0.1*100)+'%';
+  document.getElementById('dbClar').style.width = Math.max(0, r.clarity*100)+'%';
+  var ok = r.freq && r.rms>=volThr && r.clarity>=clarThr;
+  if(r.freq){
+    var midi = Pitch.freqToMidi(r.freq), near=Math.round(midi), cents=Math.round((midi-near)*100);
+    document.getElementById('dbNote').textContent = NOTE_NAMES[((near%12)+12)%12] + (Math.floor(near/12)-1) + '  ' + (cents>=0?'+':'') + cents + ' cent' + (ok?'':'  (ignorert)');
+    document.getElementById('dbHz').textContent = r.freq.toFixed(1)+' Hz';
+  }
+}
+document.getElementById('slVol').addEventListener('input', function(e){ volThr=+e.target.value; });
+document.getElementById('slClar').addEventListener('input', function(e){ clarThr=+e.target.value; });
+document.getElementById('btnDebug').addEventListener('click', function(){ dbg.hidden=!dbg.hidden; });
+
+/* ---------- Kontroller ---------- */
+function togglePause(){
+  if(mode==='play'){ mode='paused'; document.getElementById('btnPause').textContent='▶ Fortsett'; }
+  else if(mode==='paused'){ mode='play'; document.getElementById('btnPause').textContent='⏸ Pause'; }
+}
+document.getElementById('btnPause').addEventListener('click', togglePause);
+document.getElementById('btnFull').addEventListener('click', function(){
+  if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+});
+addEventListener('keydown', function(e){
+  if(e.code==='Space' && (mode==='play'||mode==='paused')){ e.preventDefault(); togglePause(); }
+  if(e.key==='d' || e.key==='D') dbg.hidden=!dbg.hidden;
+  if(!useMic && mode==='play' && cfg){
+    var idx = lanes.indexOf(lanes.reduce(function(a,b){ return Math.abs(b-(pointerS??player.s))<Math.abs(a-(pointerS??player.s))?b:a; }));
+    if(e.key==='ArrowUp'){ pointerS = lanes[Math.min(lanes.length-1, idx+1)]; e.preventDefault(); }
+    if(e.key==='ArrowDown'){ pointerS = lanes[Math.max(0, idx-1)]; e.preventDefault(); }
+  }
+});
+cv.addEventListener('pointermove', function(e){ if(!useMic && cfg) pointerS = sOfY(e.clientY); });
+cv.addEventListener('pointerdown', function(e){ if(!useMic && cfg) pointerS = sOfY(e.clientY); });
+
+function showError(msg){ var el=document.getElementById('err'); el.textContent=msg; el.hidden=false; }
+document.getElementById('btnStart').addEventListener('click', async function(){
+  try{
+    if(!analyser) await startMic();
+    else ensureAudio();
+    useMic=true; document.getElementById('startScreen').hidden=true; newRound();
+  }catch(err){
+    showError('Fikk ikke tilgang til mikrofonen. Sjekk at nettleseren har lov til å bruke den, eller prøv «Test uten mikrofon».');
+  }
+});
+document.getElementById('btnTest').addEventListener('click', function(){
+  ensureAudio(); useMic=false; pointerS=null; document.getElementById('startScreen').hidden=true; newRound();
+});
+document.getElementById('btnAgain').addEventListener('click', function(){ document.getElementById('endScreen').hidden=true; newRound(); });
+document.getElementById('btnMenu').addEventListener('click', function(){ document.getElementById('endScreen').hidden=true;
+  document.getElementById('startScreen').hidden=false; mode='menu'; });
+
+/* ---------- Løkke ---------- */
+var last = performance.now();
+function frame(now){
+  var dt = Math.min(0.05, (now-last)/1000); last=now;
+  if(mode==='play') update(dt, now);
+  else if(useMic && analyser) listen(now);  // hold måleren levende i pause/meny
+  draw(); updateDebug();
+  requestAnimationFrame(frame);
+}
+buildConfig(); makeDecor();
+requestAnimationFrame(frame);
+
+// For automatisk testing
+window.__tonesvev = { state:function(){ return { mode:mode, s:player.s, vis:player.vis, hits:hits, misses:misses, gates:gateCount,
+  next: (gates.find(function(g){return g.state!=='passed';})||{}).semi, reading:lastReading }; } };
+})();
+</script>
+</body>
+</html>
