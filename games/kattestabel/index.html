@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Kattestabel — LRNify</title>
+<meta name="description" content="Stable puslespillkattene fra Katteform. Roter og speil pusene så de passer, og fyll hele rader for å få dem til å forsvinne.">
+<link rel="canonical" href="https://lrnify.no/games/kattestabel/index.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:#3b2418; --brown:#6d3b25; --muted:#8a6a55; --card:#fffdf8;
+    --yellow:#ffc845; --teal:#40b8b0; --pink:#ff91b2; --fur:#f7a643;
+  }
+  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; }
+  body {
+    font-family:'Nunito',sans-serif; color:var(--ink); min-height:100%;
+    -webkit-tap-highlight-color:transparent; overflow-x:hidden; touch-action:manipulation;
+    background:
+      radial-gradient(circle at 12% 10%, rgba(255,255,255,.94) 0 2px, transparent 2.5px) 0 0/34px 34px,
+      radial-gradient(circle at 84% 28%, rgba(255,202,121,.22) 0 4px, transparent 4.5px) 0 0/76px 76px,
+      linear-gradient(180deg,#fff9ef 0%,#fff1dc 100%);
+    background-attachment:fixed;
+  }
+  body.playing { overflow:hidden; overscroll-behavior:none; }
+  button { font-family:'Nunito',sans-serif; cursor:pointer; color:var(--ink); }
+
+  header { max-width:1040px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; padding:12px 18px; }
+  .logo { font-family:'Chewy',cursive; font-size:clamp(1.5rem,5vw,2.1rem); transform:rotate(-2deg);
+          line-height:1; text-decoration:none; color:var(--ink); text-shadow:0 2px 0 #fff; }
+  .logo b { color:var(--yellow); -webkit-text-stroke:2px var(--ink); font-weight:400; }
+  .back-btn, .btn-secondary {
+    font-weight:900; font-size:.85rem; text-decoration:none; background:var(--card);
+    border:3px solid var(--brown); box-shadow:0 4px 0 var(--brown); border-radius:16px;
+    padding:7px 14px; color:var(--ink); transition:transform .1s, box-shadow .1s;
+  }
+  .back-btn:active, .btn-secondary:active { transform:translateY(3px); box-shadow:0 1px 0 var(--brown); }
+
+  .screen { display:none; }
+  .screen.active { display:block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+  /* ── Start ── */
+  .center-wrap { max-width:560px; margin:0 auto; padding:4px 20px 60px; display:flex; flex-direction:column;
+                 gap:16px; align-items:center; text-align:center; animation:fadeIn .25s ease; }
+  h1 { font-family:'Chewy',cursive; font-size:clamp(2.4rem,9vw,3.4rem); letter-spacing:.01em; color:var(--brown);
+       transform:rotate(-1.5deg); text-shadow:0 3px 0 #fff; }
+  .tagline { font-weight:800; color:var(--brown); font-size:clamp(1rem,2.6vw,1.15rem); }
+  .kicker { font-weight:700; color:var(--muted); max-width:440px; }
+  .cat-parade { display:flex; justify-content:center; flex-wrap:wrap; gap:4px; }
+  .cat-parade img { width:64px; height:64px; object-fit:contain; animation:bob 2.4s ease-in-out infinite; }
+  .cat-parade img:nth-child(2n) { animation-delay:-.6s } .cat-parade img:nth-child(3n) { animation-delay:-1.2s }
+  @keyframes bob { 0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-6px) rotate(3deg)} }
+  .btn-primary {
+    font-weight:900; font-size:1.12rem; width:100%; max-width:340px; min-height:54px; padding:14px 24px;
+    background:linear-gradient(#ffd45f,#ffbc3c); border:4px solid var(--brown); border-radius:18px;
+    box-shadow:0 7px 0 var(--brown); transition:transform .12s, box-shadow .12s;
+  }
+  .btn-primary:hover  { transform:translateY(-2px); box-shadow:0 9px 0 var(--brown); }
+  .btn-primary:active { transform:translateY(4px);  box-shadow:0 3px 0 var(--brown); }
+  .card { width:100%; background:var(--card); border:3px solid var(--brown); border-radius:18px;
+          box-shadow:0 5px 0 var(--brown); padding:14px 16px; text-align:left; }
+  .card h2 { font-family:'Chewy',cursive; font-size:1.2rem; color:var(--brown); margin-bottom:8px; }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; font-weight:700; font-size:.9rem; align-items:center; }
+  kbd { font-family:'Nunito',sans-serif; font-weight:900; font-size:.78rem; background:#fff3df; border:2px solid var(--brown);
+        border-bottom-width:4px; border-radius:7px; padding:1px 7px; white-space:nowrap; }
+  .touch-note { font-weight:700; font-size:.85rem; color:var(--muted); margin-top:10px; }
+  details.teacher summary { font-weight:900; cursor:pointer; list-style:none; display:flex; gap:8px; align-items:center; }
+  details.teacher summary::-webkit-details-marker { display:none; }
+  details.teacher summary::before { content:'▸'; } details.teacher[open] summary::before { content:'▾'; }
+  details.teacher p { font-weight:700; font-size:.86rem; color:var(--muted); margin-top:8px; line-height:1.45; }
+  .best-line { font-weight:800; color:var(--muted); font-size:.9rem; }
+
+  /* ── Spill ── */
+  #screen-game { padding:0 10px; }
+  .play { display:flex; justify-content:center; align-items:flex-start; gap:16px; animation:fadeIn .25s ease; }
+  .board-wrap { position:relative; flex:0 0 auto; }
+  #board { display:block; border:4px solid var(--brown); border-radius:18px; box-shadow:0 7px 0 var(--brown);
+           background:#fffaf2; touch-action:none; }
+  .side { display:flex; flex-direction:column; gap:10px; width:150px; }
+  .panel { background:var(--card); border:3px solid var(--brown); border-radius:14px; box-shadow:0 4px 0 var(--brown);
+           padding:7px 10px; }
+  .panel .lbl { font-weight:900; font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .panel .val { font-family:'Chewy',cursive; font-size:1.5rem; line-height:1.05; color:var(--brown); }
+  #next { display:block; width:100%; height:auto; aspect-ratio:1; }
+  .side .btn-secondary { width:100%; }
+  .stat-row { display:contents; }
+  .pause-short { display:none; }
+  .transform-count { font-weight:800; font-size:.8rem; color:var(--muted); line-height:1.4; }
+
+  .controls { display:none; }
+  body.touch .controls {
+    display:grid; grid-template-columns:repeat(6,1fr); gap:7px; max-width:520px; margin:12px auto 0;
+    padding-bottom:max(10px, env(safe-area-inset-bottom));
+  }
+  .ctl { min-height:56px; background:var(--card); border:3px solid var(--brown); border-radius:14px; box-shadow:0 4px 0 var(--brown);
+         font-weight:900; font-size:1.35rem; display:flex; flex-direction:column; align-items:center; justify-content:center;
+         user-select:none; -webkit-user-select:none; touch-action:none; line-height:1; }
+  .ctl small { font-size:.56rem; letter-spacing:.04em; margin-top:3px; }
+  .ctl.on { transform:translateY(3px); box-shadow:0 1px 0 var(--brown); background:#fff1cf; }
+  .ctl.rot { background:#ede9fe; } .ctl.mir { background:#ccfbf1; } .ctl.drop { background:#ffe3a3; }
+
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:14px;
+             background:rgba(255,246,232,.82); border-radius:18px; backdrop-filter:blur(2px); }
+  .overlay .card { text-align:center; max-width:300px; display:flex; flex-direction:column; gap:10px; align-items:center; }
+  .overlay h2 { font-size:1.7rem; margin:0; }
+  .overlay img { width:110px; height:110px; object-fit:contain; }
+  .result-grid { display:grid; grid-template-columns:1fr auto; gap:3px 14px; font-weight:800; width:100%; text-align:left; font-size:.92rem; }
+  .result-grid b { text-align:right; color:var(--brown); }
+  .new-best { font-weight:900; color:#16a34a; }
+  .lesson { font-weight:700; font-size:.82rem; color:var(--muted); line-height:1.4; }
+
+  .toast { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%); pointer-events:none;
+           font-family:'Chewy',cursive; font-size:2rem; color:var(--brown); text-shadow:0 3px 0 #fff, 0 0 12px #fff;
+           white-space:nowrap; animation:toast 1s ease forwards; }
+  @keyframes toast { 0%{opacity:0;transform:translate(-50%,-30%) scale(.7)} 20%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}
+                     70%{opacity:1} 100%{opacity:0;transform:translate(-50%,-90%) scale(1)} }
+
+  @media (max-width:640px) {
+    .play { flex-direction:column; align-items:center; gap:8px; }
+    .side { order:-1; flex-direction:row; width:100%; max-width:520px; gap:6px; align-items:stretch; }
+    .side .panel { flex:1; padding:4px 7px; box-shadow:0 3px 0 var(--brown); }
+    .side .panel .val { font-size:1.15rem; }
+    .side .next-panel { flex:0 0 64px; padding:3px; }
+    .side .next-panel .lbl, .side .transform-panel { display:none; }
+    .side .btn-secondary { width:auto; padding:4px 12px; font-size:1.1rem; }
+    .pause-long { display:none; } .pause-short { display:inline; }
+    header { padding:8px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="../../index.html#grid">LRN<b>ify</b></a>
+  <a class="back-btn" href="../../index.html#grid" id="backBtn">← Tilbake</a>
+</header>
+
+<!-- ════════ START ════════ -->
+<div class="screen active" id="screen-start">
+  <div class="center-wrap">
+    <h1>Kattestabel</h1>
+    <p class="tagline">Stable pusene. Fyll radene.</p>
+    <div class="cat-parade" id="parade" aria-hidden="true"></div>
+    <p class="kicker">Kattene fra Katteform faller ned. Roter og speil dem så de passer, og fyll hele rader for å få dem til å forsvinne.</p>
+    <button class="btn-primary" id="btnStart">🐾 Start</button>
+    <p class="best-line" id="bestLine" hidden></p>
+
+    <div class="card">
+      <h2>Slik styrer du</h2>
+      <div class="keys">
+        <span><kbd>←</kbd> <kbd>→</kbd></span><span>Flytt katten</span>
+        <span><kbd>↑</kbd> / <kbd>X</kbd></span><span>Roter 90° med klokka</span>
+        <span><kbd>Z</kbd></span><span>Roter 90° mot klokka</span>
+        <span><kbd>S</kbd></span><span>Speil katten</span>
+        <span><kbd>↓</kbd></span><span>Fall raskere</span>
+        <span><kbd>Mellomrom</kbd></span><span>Slipp katten helt ned</span>
+        <span><kbd>P</kbd></span><span>Pause</span>
+      </div>
+      <p class="touch-note">På nettbrett og mobil: bruk knappene under brettet, eller dra på brettet og trykk for å rotere.</p>
+    </div>
+
+    <details class="card teacher">
+      <summary>For læreren</summary>
+      <p>Brikkene er de samme pentominoene og heksominoene (fem og seks ruter) som i Katteform. For å få dem til å passe må elevene rotere og speile kattene, altså bruke kongruensavbildninger: katten skifter retning, men aldri form eller størrelse.</p>
+      <p>Etter hver runde ser elevene hvor mange rotasjoner og speilinger de brukte. Et fint samtaletema: hvilke katter ser like ut etter en speiling, og hvilke blir en «ny» brikke?</p>
+    </details>
+  </div>
+</div>
+
+<!-- ════════ SPILL ════════ -->
+<div class="screen" id="screen-game">
+  <div class="play">
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="board" aria-label="Spillbrett"></canvas>
+      <div class="overlay" id="pauseOverlay" hidden>
+        <div class="card">
+          <h2>Pause</h2>
+          <button class="btn-primary" id="btnResume">Fortsett</button>
+          <button class="btn-secondary" id="btnQuit">Avslutt runden</button>
+        </div>
+      </div>
+      <div class="overlay" id="overOverlay" hidden>
+        <div class="card">
+          <h2>Stabelen er full!</h2>
+          <img src="cat-blob.png" alt="">
+          <p class="new-best" id="newBest" hidden>Ny rekord!</p>
+          <div class="result-grid">
+            <span>Poeng</span><b id="rScore">0</b>
+            <span>Rader</span><b id="rLines">0</b>
+            <span>Nivå</span><b id="rLevel">1</b>
+            <span>Rekord</span><b id="rBest">0</b>
+          </div>
+          <p class="lesson" id="rLesson"></p>
+          <button class="btn-primary" id="btnAgain">Spill igjen</button>
+        </div>
+      </div>
+    </div>
+    <div class="side" id="side">
+      <div class="panel next-panel"><div class="lbl">Neste</div><canvas id="next" width="160" height="160"></canvas></div>
+      <div class="panel"><div class="lbl">Poeng</div><div class="val" id="vScore">0</div></div>
+      <div class="panel"><div class="lbl">Rader</div><div class="val" id="vLines">0</div></div>
+      <div class="panel"><div class="lbl">Nivå</div><div class="val" id="vLevel">1</div></div>
+      <div class="panel transform-panel"><div class="lbl">Avbildninger</div>
+        <div class="transform-count">⟳ <span id="vRot">0</span> rotasjoner<br>⇋ <span id="vMir">0</span> speilinger</div></div>
+      <button class="btn-secondary" id="btnPause" aria-label="Pause"><span class="pause-long">Pause</span><span class="pause-short">II</span></button>
+    </div>
+  </div>
+  <div class="controls" id="controls">
+    <button class="ctl" data-act="left"  aria-label="Flytt venstre">◀</button>
+    <button class="ctl" data-act="right" aria-label="Flytt høyre">▶</button>
+    <button class="ctl rot" data-act="rot" aria-label="Roter">⟳<small>ROTER</small></button>
+    <button class="ctl mir" data-act="mir" aria-label="Speil">⇋<small>SPEIL</small></button>
+    <button class="ctl" data-act="down" aria-label="Fall raskere">▼</button>
+    <button class="ctl drop" data-act="drop" aria-label="Slipp">⤓<small>SLIPP</small></button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════════════
+   KATTESTABEL
+   Brikkene er kattene fra Katteform. Cellene er gitt i matematiske
+   koordinater (y opp) slik som i Katteform, og hver PNG er tegnet i den
+   kanoniske orienteringen. En brikkes orientering er en 2×2-matrise
+   (rotasjon/speiling) i skjermkoordinater (y ned); den samme matrisen
+   legges på bildet, så katten følger ekte rotasjon og speiling.
+   ══════════════════════════════════════════════════════════════════════ */
+
+const COLS = 12, ROWS = 20;
+const PRE = 72;          // piksler per rute i forhåndstegnede kattebilder
+const MARGIN = 1;        // ekstra ruter rundt bildet (ører og haler stikker ut)
+const LOCK_MS = 500, CLEAR_MS = 320, MAX_LOCK_RESETS = 15;
+
+const SHAPES = {
+  L:       { cells:[[0,0],[0,1],[0,2],[0,3],[1,0]],         color:'#f7a643' },
+  trapp:   { cells:[[0,0],[0,1],[1,1],[1,2],[1,3]],         color:'#ff91b2' },
+  romskip: { cells:[[0,0],[1,0],[1,1],[1,2],[1,3],[2,2]],   color:'#40b8b0' },
+  blob:    { cells:[[0,0],[0,1],[1,0],[1,1],[2,1],[2,2]],   color:'#a78bfa' },
+  F:       { cells:[[0,1],[1,0],[1,1],[1,2],[2,2]],         color:'#60a5fa' },
+  Y:       { cells:[[0,0],[0,1],[0,2],[0,3],[1,1]],         color:'#facc15' },
+  pil2:    { cells:[[0,1],[1,1],[2,0],[2,1],[2,2],[3,2]],   color:'#fb7185' },
+  T:       { cells:[[0,2],[1,0],[1,1],[1,2],[2,0],[2,2]],   color:'#4ade80' },
+};
+const SHAPE_KEYS = Object.keys(SHAPES);
+
+// Over til skjermkoordinater (y ned) og mål avgrensningsboksen.
+for (const k of SHAPE_KEYS) {
+  const s = SHAPES[k];
+  s.w = Math.max(...s.cells.map(c => c[0])) + 1;
+  s.h = Math.max(...s.cells.map(c => c[1])) + 1;
+  s.scr = s.cells.map(([x, y]) => [x, s.h - 1 - y]);
+  s.img = new Image();
+  s.img.src = 'cat-' + k + '.png';
+}
+
+// Matrise [a,b,c,d]: x' = a·x + c·y,  y' = b·x + d·y   (skjerm, y ned)
+const ID  = [1, 0, 0, 1];
+const ROT_CW  = [0, 1, -1, 0];
+const ROT_CCW = [0, -1, 1, 0];
+const MIRROR  = [-1, 0, 0, 1];
+function mul(A, B) {
+  return [A[0]*B[0] + A[2]*B[1], A[1]*B[0] + A[3]*B[1],
+          A[0]*B[2] + A[2]*B[3], A[1]*B[2] + A[3]*B[3]];
+}
+
+const orientCache = new Map();
+function orient(key, M) {
+  const id = key + '|' + M.join(',');
+  if (orientCache.has(id)) return orientCache.get(id);
+  const s = SHAPES[key];
+  const corners = [[0,0],[s.w,0],[0,s.h],[s.w,s.h]].map(([x,y]) => [M[0]*x + M[2]*y, M[1]*x + M[3]*y]);
+  const minx = Math.min(...corners.map(p => p[0])), miny = Math.min(...corners.map(p => p[1]));
+  const W = Math.max(...corners.map(p => p[0])) - minx, H = Math.max(...corners.map(p => p[1])) - miny;
+  const tx = -minx, ty = -miny;
+  const cells = s.scr.map(([x, y]) => {
+    const cx = x + .5, cy = y + .5;
+    return [Math.floor(M[0]*cx + M[2]*cy + tx), Math.floor(M[1]*cx + M[3]*cy + ty)];
+  });
+  // Forhåndstegn katten i denne orienteringen.
+  const cv = document.createElement('canvas');
+  cv.width = (W + 2*MARGIN) * PRE; cv.height = (H + 2*MARGIN) * PRE;
+  const g = cv.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.setTransform(M[0]*PRE, M[1]*PRE, M[2]*PRE, M[3]*PRE, (MARGIN + tx)*PRE, (MARGIN + ty)*PRE);
+  const side = Math.max(s.w, s.h);
+  g.drawImage(s.img, s.w/2 - side/2, s.h/2 - side/2, side, side);
+  const o = { key, M, W, H, cells, canvas: cv, color: s.color };
+  orientCache.set(id, o);
+  return o;
+}
+
+/* ── Tilstand ── */
+const $ = id => document.getElementById(id);
+const boardCv = $('board'), ctx = boardCv.getContext('2d');
+const nextCv = $('next'), nctx = nextCv.getContext('2d');
+let C = 28, dpr = 1;
+let grid, insts, instId, cur, nextKey, bag;
+let score, lines, level, rots, mirs;
+let state = 'idle';     // idle | play | pause | over
+let dropAcc = 0, lockAcc = 0, lockResets = 0;
+let clearing = null;    // { rows, t }
+let flashT = 0;
+
+const BEST_KEY = 'lrnify-kattestabel-best';
+const getBest = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } catch { return 0; } };
+const setBest = v => { try { localStorage.setItem(BEST_KEY, String(v)); } catch {} };
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function takeKey() { if (!bag.length) bag = shuffle(SHAPE_KEYS.slice()); return bag.pop(); }
+
+function newGame() {
+  grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  insts = new Map(); instId = 0; bag = [];
+  score = 0; lines = 0; level = 1; rots = 0; mirs = 0;
+  clearing = null; dropAcc = 0;
+  nextKey = takeKey();
+  state = 'play';
+  $('overOverlay').hidden = true; $('pauseOverlay').hidden = true;
+  spawn();
+  updateHud();
+}
+
+function spawnMatrix(key) {
+  const o = orient(key, ID);
+  return o.H > o.W ? ROT_CW : ID;   // legg høye katter ned, så de tar mindre plass ved start
+}
+
+function spawn() {
+  const key = nextKey; nextKey = takeKey();
+  const M = spawnMatrix(key), o = orient(key, M);
+  const p = { key, M, o, x: Math.floor((COLS - o.W) / 2), y: 0 };
+  while (collides(p.o, p.x, p.y) && p.y > -o.H + 1) p.y--;
+  cur = p; dropAcc = 0; lockAcc = 0; lockResets = 0;
+  drawNext();
+  if (collides(p.o, p.x, p.y)) gameOver();
+}
+
+function collides(o, px, py) {
+  for (const [cx, cy] of o.cells) {
+    const x = px + cx, y = py + cy;
+    if (x < 0 || x >= COLS || y >= ROWS) return true;
+    if (y >= 0 && grid[y][x]) return true;
+  }
+  return false;
+}
+
+function gravityMs() { return Math.max(70, 800 * Math.pow(0.84, level - 1)); }
+
+function touchedLock() {
+  if (lockAcc > 0 && lockResets < MAX_LOCK_RESETS) { lockAcc = 0; lockResets++; }
+}
+
+function move(dx) {
+  if (!canAct()) return false;
+  if (collides(cur.o, cur.x + dx, cur.y)) return false;
+  cur.x += dx; touchedLock(); return true;
+}
+function softDrop() {
+  if (!canAct()) return;
+  if (!collides(cur.o, cur.x, cur.y + 1)) { cur.y++; score += 1; dropAcc = 0; updateHud(); }
+  else lockAcc = LOCK_MS;  // allerede nede: lås med en gang
+}
+function hardDrop() {
+  if (!canAct()) return;
+  let n = 0;
+  while (!collides(cur.o, cur.x, cur.y + 1)) { cur.y++; n++; }
+  score += 2 * n;
+  lockPiece();
+}
+
+const KICKS = [[0,0],[-1,0],[1,0],[0,-1],[-2,0],[2,0],[-1,-1],[1,-1],[0,1],[0,-2]];
+function transform(T, isMirror) {
+  if (!canAct()) return;
+  const M = mul(T, cur.M), o = orient(cur.key, M);
+  const bx = cur.x + Math.floor((cur.o.W - o.W) / 2);
+  const by = cur.y + Math.floor((cur.o.H - o.H) / 2);
+  for (const [kx, ky] of KICKS) {
+    if (!collides(o, bx + kx, by + ky)) {
+      cur.M = M; cur.o = o; cur.x = bx + kx; cur.y = by + ky;
+      if (isMirror) mirs++; else rots++;
+      touchedLock(); updateHud();
+      return;
+    }
+  }
+}
+
+function canAct() { return state === 'play' && cur && !clearing; }
+
+function lockPiece() {
+  const id = ++instId;
+  insts.set(id, { o: cur.o, n: cur.o.cells.length });
+  let over = false;
+  for (const [cx, cy] of cur.o.cells) {
+    const x = cur.x + cx, y = cur.y + cy;
+    if (y < 0) { over = true; continue; }
+    grid[y][x] = { id, lx: cx, ly: cy };
+  }
+  cur = null;
+  if (over) { gameOver(); return; }
+  const full = [];
+  for (let r = 0; r < ROWS; r++) if (grid[r].every(Boolean)) full.push(r);
+  if (full.length) {
+    clearing = { rows: full, t: performance.now() };
+    const base = [0, 100, 300, 500, 800, 1200][Math.min(full.length, 5)];
+    score += base * level;
+    const words = ['', 'Rad!', 'Dobbel!', 'Trippel!', 'Kattastrofe!'];
+    toast((words[full.length] || 'Kattastrofe!') + ' +' + base * level);
+    updateHud();
+  } else {
+    updateHud();
+    spawn();
+  }
+}
+
+function finishClear() {
+  const rows = new Set(clearing.rows);
+  grid = grid.filter((_, r) => !rows.has(r));
+  while (grid.length < ROWS) grid.unshift(Array(COLS).fill(null));
+  lines += rows.size;
+  level = 1 + Math.floor(lines / 10);
+  // Rydd bort katter som er helt borte.
+  const alive = new Set();
+  for (const row of grid) for (const c of row) if (c) alive.add(c.id);
+  for (const id of insts.keys()) if (!alive.has(id)) insts.delete(id);
+  clearing = null;
+  updateHud();
+  spawn();
+}
+
+function gameOver() {
+  state = 'over'; cur = null;
+  const best = getBest(), isBest = score > best;
+  if (isBest) setBest(score);
+  $('rScore').textContent = score;
+  $('rLines').textContent = lines;
+  $('rLevel').textContent = level;
+  $('rBest').textContent = Math.max(best, score);
+  $('newBest').hidden = !isBest || score === 0;
+  $('rLesson').textContent = 'Du brukte ' + rots + ' rotasjon' + (rots === 1 ? '' : 'er') + ' og ' + mirs
+    + ' speiling' + (mirs === 1 ? '' : 'er') + '. Kattene byttet retning, men aldri form eller størrelse.';
+  $('overOverlay').hidden = false;
+}
+
+function setPause(on) {
+  if (on && state === 'play') { state = 'pause'; $('pauseOverlay').hidden = false; }
+  else if (!on && state === 'pause') { state = 'play'; $('pauseOverlay').hidden = true; last = performance.now(); }
+}
+
+/* ── HUD ── */
+function updateHud() {
+  $('vScore').textContent = score; $('vLines').textContent = lines; $('vLevel').textContent = level;
+  $('vRot').textContent = rots; $('vMir').textContent = mirs;
+}
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = text;
+  $('boardWrap').appendChild(t);
+  setTimeout(() => t.remove(), 1000);
+}
+function drawNext() {
+  const w = nextCv.width, h = nextCv.height;
+  nctx.clearRect(0, 0, w, h);
+  const o = orient(nextKey, spawnMatrix(nextKey));
+  const fw = o.W + 2*MARGIN, fh = o.H + 2*MARGIN;
+  const sc = Math.min(w / (fw * PRE), h / (fh * PRE));
+  const dw = fw * PRE * sc, dh = fh * PRE * sc;
+  nctx.drawImage(o.canvas, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+
+/* ── Tegning ── */
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function footprint(x, y, color, alpha) {
+  ctx.globalAlpha = alpha; ctx.fillStyle = color;
+  roundRect(ctx, x*C + 1.5, y*C + 1.5, C - 3, C - 3, C * .22); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function drawCat(o, x, y, alpha) {
+  ctx.globalAlpha = alpha == null ? 1 : alpha;
+  ctx.drawImage(o.canvas, (x - MARGIN) * C, (y - MARGIN) * C, (o.W + 2*MARGIN) * C, (o.H + 2*MARGIN) * C);
+  ctx.globalAlpha = 1;
+}
+
+function render(now) {
+  const W = COLS * C, H = ROWS * C;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  // rutenett
+  ctx.fillStyle = 'rgba(166,95,53,.13)';
+  for (let r = 1; r < ROWS; r++) for (let c = 1; c < COLS; c++) {
+    ctx.beginPath(); ctx.arc(c*C, r*C, Math.max(1.2, C*.05), 0, Math.PI*2); ctx.fill();
+  }
+  if (!grid) return;
+
+  // Låste katter: grupper restene av hver katt etter forskyvning. En hel
+  // katt tegnes fritt (med ører og hale), en kappet katt klippes til rutene.
+  const groups = new Map();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const cell = grid[r][c]; if (!cell) continue;
+    const inst = insts.get(cell.id);
+    footprint(c, r, inst.o.color, .32);
+    const gk = cell.id + '|' + (c - cell.lx) + '|' + (r - cell.ly);
+    let g = groups.get(gk);
+    if (!g) groups.set(gk, g = { id: cell.id, inst, x: c - cell.lx, y: r - cell.ly, cells: [] });
+    g.cells.push([c, r]);
+  }
+  const ordered = [...groups.values()].sort((a, b) => a.id - b.id);
+  for (const g of ordered) {
+    if (g.cells.length === g.inst.n) { drawCat(g.inst.o, g.x, g.y); continue; }
+    ctx.save(); ctx.beginPath();
+    for (const [c, r] of g.cells) ctx.rect(c*C, r*C, C, C);
+    ctx.clip(); drawCat(g.inst.o, g.x, g.y); ctx.restore();
+  }
+
+  // Rader som forsvinner
+  if (clearing) {
+    const k = Math.min(1, (now - clearing.t) / CLEAR_MS);
+    ctx.fillStyle = 'rgba(255,251,235,' + (0.35 + 0.6 * k) + ')';
+    for (const r of clearing.rows) ctx.fillRect(0, r*C, W, C);
+  }
+
+  if (cur && state !== 'over') {
+    // skygge der katten lander
+    let gy = cur.y; while (!collides(cur.o, cur.x, gy + 1)) gy++;
+    if (gy !== cur.y) {
+      ctx.setLineDash([C*.18, C*.12]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(109,59,37,.45)';
+      for (const [cx, cy] of cur.o.cells) {
+        if (gy + cy < 0) continue;
+        roundRect(ctx, (cur.x+cx)*C + 3, (gy+cy)*C + 3, C - 6, C - 6, C * .2); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      drawCat(cur.o, cur.x, gy, .16);
+    }
+    for (const [cx, cy] of cur.o.cells) footprint(cur.x + cx, cur.y + cy, cur.o.color, .45);
+    drawCat(cur.o, cur.x, cur.y);
+  }
+}
+
+/* ── Løkke ── */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(100, now - last); last = now;
+  if (state === 'play') {
+    if (clearing) { if (now - clearing.t >= CLEAR_MS) finishClear(); }
+    else if (cur) {
+      if (collides(cur.o, cur.x, cur.y + 1)) {
+        lockAcc += dt;
+        if (lockAcc >= LOCK_MS) lockPiece();
+      } else {
+        lockAcc = 0; dropAcc += dt;
+        const g = gravityMs();
+        while (dropAcc >= g && cur && !collides(cur.o, cur.x, cur.y + 1)) { dropAcc -= g; cur.y++; }
+        if (dropAcc >= g) dropAcc = 0;
+      }
+    }
+  }
+  render(now);
+  requestAnimationFrame(frame);
+}
+
+/* ── Størrelse ── */
+function resize() {
+  if (!$('screen-game').classList.contains('active')) return;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const wrapTop = $('boardWrap').getBoundingClientRect().top + window.scrollY;
+  const ctlH = document.body.classList.contains('touch') ? $('controls').offsetHeight + 12 : 0;
+  const narrow = window.innerWidth <= 640;
+  const availW = (narrow ? window.innerWidth - 28 : Math.min(window.innerWidth - 200, 700)) - 8;
+  const availH = window.innerHeight - wrapTop - ctlH - 22;
+  C = Math.max(12, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+  boardCv.style.width = COLS * C + 'px'; boardCv.style.height = ROWS * C + 'px';
+  boardCv.width = Math.round(COLS * C * dpr); boardCv.height = Math.round(ROWS * C * dpr);
+  ctx.imageSmoothingQuality = 'high';
+}
+window.addEventListener('resize', resize);
+
+/* ── Tastatur ── */
+document.addEventListener('keydown', e => {
+  if (!$('screen-game').classList.contains('active')) return;
+  const k = e.key;
+  const handled = ['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(k);
+  if (handled) e.preventDefault();
+  if (k === 'p' || k === 'P' || k === 'Escape') { setPause(state === 'play'); return; }
+  if (state !== 'play') { if (state === 'pause' && k === ' ') setPause(false); return; }
+  if (k === 'ArrowLeft') move(-1);
+  else if (k === 'ArrowRight') move(1);
+  else if (k === 'ArrowDown') softDrop();
+  else if (e.repeat) return;
+  else if (k === 'ArrowUp' || k === 'x' || k === 'X') transform(ROT_CW, false);
+  else if (k === 'z' || k === 'Z') transform(ROT_CCW, false);
+  else if (k === 's' || k === 'S' || k === 'm' || k === 'M') transform(MIRROR, true);
+  else if (k === ' ') hardDrop();
+});
+
+/* ── Knapper (berøring) ── */
+const ACTIONS = {
+  left: () => move(-1), right: () => move(1), down: softDrop,
+  rot: () => transform(ROT_CW, false), mir: () => transform(MIRROR, true), drop: hardDrop,
+};
+const REPEAT = { left: true, right: true, down: true };
+document.querySelectorAll('.ctl').forEach(btn => {
+  let t1 = null, t2 = null;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; btn.classList.remove('on'); };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const act = btn.dataset.act;
+    btn.classList.add('on');
+    ACTIONS[act]();
+    if (REPEAT[act]) t1 = setTimeout(() => { t2 = setInterval(ACTIONS[act], act === 'down' ? 45 : 70); }, 170);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => btn.addEventListener(ev, stop));
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+/* ── Dra på brettet: sideveis flytter, ned faller, trykk roterer, raskt sveip ned slipper ── */
+let drag = null;
+boardCv.addEventListener('pointerdown', e => {
+  if (state !== 'play') return;
+  boardCv.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, t: performance.now(), mx: 0, my: 0, dist: 0 };
+});
+boardCv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.dist = Math.max(drag.dist, Math.hypot(dx, dy));
+  const cols = Math.trunc(dx / C);
+  while (drag.mx < cols) { move(1); drag.mx++; }
+  while (drag.mx > cols) { move(-1); drag.mx--; }
+  const rows = Math.max(0, Math.trunc(dy / C));
+  while (drag.my < rows) { softDrop(); drag.my++; }
+});
+boardCv.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const dt = performance.now() - drag.t, dy = e.clientY - drag.y, dx = e.clientX - drag.x;
+  if (drag.dist < 10 && dt < 300) transform(ROT_CW, false);
+  else if (dy > 2 * C && dy / dt > 0.9 && Math.abs(dy) > Math.abs(dx) * 1.5) hardDrop();
+  drag = null;
+});
+boardCv.addEventListener('pointercancel', () => { drag = null; });
+
+/* ── Skjermer ── */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  document.body.classList.toggle('playing', id === 'screen-game');
+}
+function start() {
+  showScreen('screen-game');
+  newGame();
+  requestAnimationFrame(resize);
+  resize();
+}
+function toStart() {
+  state = 'idle'; cur = null;
+  showScreen('screen-start');
+  const b = getBest();
+  $('bestLine').hidden = !b; $('bestLine').textContent = 'Rekord på denne enheten: ' + b + ' poeng';
+}
+
+$('btnStart').addEventListener('click', start);
+$('btnAgain').addEventListener('click', newGame);
+$('btnPause').addEventListener('click', () => setPause(state === 'play'));
+$('btnResume').addEventListener('click', () => setPause(false));
+$('btnQuit').addEventListener('click', () => { setPause(false); gameOver(); });
+$('backBtn').addEventListener('click', e => {
+  if ($('screen-game').classList.contains('active')) { e.preventDefault(); toStart(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
+
+if (window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
+
+// Kattene på startskjermen
+for (const k of SHAPE_KEYS) {
+  const im = document.createElement('img'); im.src = 'cat-' + k + '.png'; im.alt = '';
+  $('parade').appendChild(im);
+}
+toStart();
+
+// Vent til bildene er lastet før kattene forhåndstegnes.
+$('btnStart').disabled = true;
+Promise.all(SHAPE_KEYS.map(k => SHAPES[k].img.decode().catch(() => {}))).then(() => {
+  $('btnStart').disabled = false;
+});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
