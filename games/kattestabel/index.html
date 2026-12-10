@@ -52,9 +52,9 @@
        transform:rotate(-1.5deg); text-shadow:0 3px 0 #fff; }
   .tagline { font-weight:800; color:var(--brown); font-size:clamp(1rem,2.6vw,1.15rem); }
   .kicker { font-weight:700; color:var(--muted); max-width:440px; }
-  .cat-parade { display:flex; justify-content:center; flex-wrap:wrap; gap:4px; }
-  .cat-parade img { width:64px; height:64px; object-fit:contain; animation:bob 2.4s ease-in-out infinite; }
-  .cat-parade img:nth-child(2n) { animation-delay:-.6s } .cat-parade img:nth-child(3n) { animation-delay:-1.2s }
+  .cat-parade { display:flex; justify-content:center; align-items:flex-end; flex-wrap:wrap; gap:10px; max-width:520px; }
+  .cat-parade canvas { animation:bob 2.4s ease-in-out infinite; }
+  .cat-parade canvas:nth-child(2n) { animation-delay:-.6s } .cat-parade canvas:nth-child(3n) { animation-delay:-1.2s }
   @keyframes bob { 0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-6px) rotate(3deg)} }
   .btn-primary {
     font-weight:900; font-size:1.12rem; width:100%; max-width:340px; min-height:54px; padding:14px 24px;
@@ -104,7 +104,6 @@
              background:rgba(255,246,232,.82); border-radius:18px; backdrop-filter:blur(2px); }
   .overlay .card { text-align:center; max-width:300px; display:flex; flex-direction:column; gap:10px; align-items:center; }
   .overlay h2 { font-size:1.7rem; margin:0; }
-  .overlay img { width:110px; height:110px; object-fit:contain; }
   .result-grid { display:grid; grid-template-columns:1fr auto; gap:3px 14px; font-weight:800; width:100%; text-align:left; font-size:.92rem; }
   .result-grid b { text-align:right; color:var(--brown); }
   .new-best { font-weight:900; color:#16a34a; }
@@ -176,7 +175,7 @@
       <div class="overlay" id="overOverlay" hidden>
         <div class="card">
           <h2>Stabelen er full!</h2>
-          <img src="cat-blob.png" alt="">
+          <div id="overCat" aria-hidden="true"></div>
           <p class="new-best" id="newBest" hidden>Ny rekord!</p>
           <div class="result-grid">
             <span>Poeng</span><b id="rScore">0</b>
@@ -210,46 +209,249 @@
 
 /* ══════════════════════════════════════════════════════════════════════
    KATTESTABEL
+   Kattene tegnes i koden, slik at hver katt fyller nøyaktig rutene sine.
    En brikkes orientering er en 2×2-rotasjonsmatrise i skjermkoordinater
-   (y ned). Den samme matrisen legges på kattebildet, så katten roterer
-   sammen med rutene sine.
+   (y ned). Katten tegnes én gang i grunnstillingen og roteres sammen med
+   rutene.
    ══════════════════════════════════════════════════════════════════════ */
 
 const COLS = 12, ROWS = 20;
-const PRE = 72;          // piksler per rute i forhåndstegnede kattebilder
-const MARGIN = 1;        // ekstra ruter rundt bildet (ører og haler stikker ut)
+const PRE = 72;          // piksler per rute i forhåndstegnede katter
+const MARGIN = 0;        // kattene holder seg inne i rutene sine
 const LOCK_MS = 500, CLEAR_MS = 320, MAX_LOCK_RESETS = 15;
 
+/* ── Pels ─────────────────────────────────────────────────────────────
+   base: pelsen · dark: striper/flekker · light: snute, poter, halespiss
+   pattern: tabby | solid | calico | tuxedo | points
+   ──────────────────────────────────────────────────────────────────── */
+const FURS = {
+  oransje:  { base:'#f6a548', dark:'#d4772c', light:'#fff1dc', iris:'#3fae5a', pattern:'tabby' },
+  graa:     { base:'#b3b3bd', dark:'#74747f', light:'#f4f2f2', iris:'#3fae5a', pattern:'tabby' },
+  svart:    { base:'#3a3236', dark:'#241e21', light:'#fbf7f2', iris:'#b5d43a', pattern:'tuxedo' },
+  hvit:     { base:'#fbf4ea', dark:'#e9dccb', light:'#ffffff', iris:'#3b8fd9', pattern:'solid' },
+  calico:   { base:'#fbf4ea', dark:'#3a3236', dark2:'#f29a3c', light:'#ffffff', iris:'#3fae5a', pattern:'calico' },
+  brun:     { base:'#b07b52', dark:'#7a5134', light:'#f6e6d2', iris:'#d9a520', pattern:'tabby' },
+  siameser: { base:'#f1e4cf', dark:'#6b4a3a', light:'#fbf4ea', iris:'#3b8fd9', pattern:'points' },
+  rosa:     { base:'#f8c9d4', dark:'#e79bb0', light:'#fff3f6', iris:'#7a5bd6', pattern:'tabby' },
+};
+
 /* ── Klosser ──────────────────────────────────────────────────────────
-   Slik legger du til en ny kloss:
-     1. Legg bildet i denne mappen som cat-<navn>.png (kvadratisk, gjennomsiktig
-        bakgrunn). Katten tegnes i midten av bildet, i orienteringen under.
-     2. Legg til en linje her: rutene som [x, y], der y går OPPOVER (rad 0 er
-        nederst), og en farge til fotavtrykket bak katten.
-   Bildet skaleres slik at bildets bredde = den lengste siden av klossen,
-   sentrert over rutene. Alt annet (rotasjon, «neste», tilfeldig rekkefølge)
-   tar spillet seg av. Klosser kan ha hvor mange ruter som helst.
+   Slik legger du til en ny kloss: legg til én linje her. Rutene er [x, y],
+   der y går OPPOVER (rad 0 er nederst). Velg en pels fra FURS. Hodet havner
+   i en ende av klossen og halen i den andre enden, helt av seg selv. Klosser
+   kan ha hvor mange ruter som helst. «-s» er speilvendt utgave.
    ──────────────────────────────────────────────────────────────────── */
 const SHAPES = {
-  L:       { cells:[[0,0],[0,1],[0,2],[0,3],[1,0]],         color:'#f7a643' },
-  trapp:   { cells:[[0,0],[0,1],[1,1],[1,2],[1,3]],         color:'#ff91b2' },
-  romskip: { cells:[[0,0],[1,0],[1,1],[1,2],[1,3],[2,2]],   color:'#40b8b0' },
-  blob:    { cells:[[0,0],[0,1],[1,0],[1,1],[2,1],[2,2]],   color:'#a78bfa' },
-  F:       { cells:[[0,1],[1,0],[1,1],[1,2],[2,2]],         color:'#60a5fa' },
-  Y:       { cells:[[0,0],[0,1],[0,2],[0,3],[1,1]],         color:'#facc15' },
-  pil2:    { cells:[[0,1],[1,1],[2,0],[2,1],[2,2],[3,2]],   color:'#fb7185' },
-  T:       { cells:[[0,2],[1,0],[1,1],[1,2],[2,0],[2,2]],   color:'#4ade80' },
+  'L':         { cells:[[0,0],[0,1],[0,2],[0,3],[1,0]],       fur:'oransje'  },
+  'L-s':       { cells:[[0,0],[1,0],[1,1],[1,2],[1,3]],       fur:'graa'     },
+  'trapp':     { cells:[[0,0],[0,1],[1,1],[1,2],[1,3]],       fur:'calico'   },
+  'trapp-s':   { cells:[[0,1],[0,2],[0,3],[1,0],[1,1]],       fur:'brun'     },
+  'F':         { cells:[[0,1],[1,0],[1,1],[1,2],[2,2]],       fur:'graa'     },
+  'F-s':       { cells:[[0,2],[1,0],[1,1],[1,2],[2,1]],       fur:'siameser' },
+  'Y':         { cells:[[0,0],[0,1],[0,2],[0,3],[1,1]],       fur:'hvit'     },
+  'Y-s':       { cells:[[0,1],[1,0],[1,1],[1,2],[1,3]],       fur:'rosa'     },
+  'romskip':   { cells:[[0,0],[1,0],[1,1],[1,2],[1,3],[2,2]], fur:'svart'    },
+  'romskip-s': { cells:[[0,2],[1,0],[1,1],[1,2],[1,3],[2,0]], fur:'oransje'  },
+  'blob':      { cells:[[0,0],[0,1],[1,0],[1,1],[2,1],[2,2]], fur:'oransje'  },
+  'blob-s':    { cells:[[0,1],[0,2],[1,0],[1,1],[2,0],[2,1]], fur:'svart'    },
+  'pil2':      { cells:[[0,1],[1,1],[2,0],[2,1],[2,2],[3,2]], fur:'svart'    },
+  'pil2-s':    { cells:[[0,2],[1,0],[1,1],[1,2],[2,1],[3,1]], fur:'calico'   },
+  'T':         { cells:[[0,2],[1,0],[1,1],[1,2],[2,0],[2,2]], fur:'brun'     },
+  'T-s':       { cells:[[0,0],[0,2],[1,0],[1,1],[1,2],[2,2]], fur:'hvit'     },
 };
 const SHAPE_KEYS = Object.keys(SHAPES);
 
-// Over til skjermkoordinater (y ned) og mål avgrensningsboksen.
-for (const k of SHAPE_KEYS) {
+/* ── Kattetegning ── */
+const INK = '#3b2418';
+const PAD = 0.045, LINE = 0.075, RAD = 0.24;   // i ruter
+const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];      // opp, høyre, ned, venstre
+
+// Gjør et punkt i lokal ramme (utover = opp) om til rutekoordinater.
+function rotPt(cx, cy, d, x, y) {
+  // d = utover-retning; lokal (0,-1) skal peke langs d.
+  const [dx, dy] = d;            // rotasjon som sender (0,-1) til (dx,dy)
+  return [cx + (-dy) * x - dx * y, cy + dx * x - dy * y];
+}
+
+function seeded(n) { let s = n * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); }
+
+function planCat(cells) {
+  const set = new Set(cells.map(c => c.join(',')));
+  const has = (x, y) => set.has(x + ',' + y);
+  const nb = ([x, y]) => DIRS.filter(([dx, dy]) => has(x + dx, y + dy));
+  const free = ([x, y]) => DIRS.filter(([dx, dy]) => !has(x + dx, y + dy));
+  const bfs = start => {
+    const dist = new Map([[start.join(','), 0]]), q = [start];
+    while (q.length) { const c = q.shift(); for (const [dx, dy] of nb(c)) {
+      const k = (c[0] + dx) + ',' + (c[1] + dy);
+      if (!dist.has(k)) { dist.set(k, dist.get(c.join(',')) + 1); q.push([c[0] + dx, c[1] + dy]); } } }
+    return dist;
+  };
+  const leaves = cells.filter(c => nb(c).length === 1);
+  // Hodet: den enden som ligger høyest (minst y), så katten står oppreist i grunnstillingen.
+  const pool = leaves.length ? leaves : cells;
+  const head = pool.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0])[0];
+  const dist = bfs(head);
+  const far = (arr) => arr.slice().sort((a, b) => dist.get(b.join(',')) - dist.get(a.join(',')))[0];
+  const tail = far(leaves.filter(c => c !== head).length ? leaves.filter(c => c !== head) : cells.filter(c => c !== head));
+  const outDir = c => {
+    const n = nb(c);
+    if (n.length === 1) return [-n[0][0], -n[0][1]];
+    const f = free(c);
+    return f.find(([dx, dy]) => dy === -1) || f[0] || [0, -1];
+  };
+  const paws = leaves.filter(c => c !== head && c !== tail);
+  return { has, head, headDir: outDir(head), tail, tailDir: tail ? outDir(tail) : [0, 1], paws, pawDirs: paws.map(outDir) };
+}
+
+// Rute-silhuett med inset i. Hjørner rundes bare der begge sider er frie.
+function cellRect(g, x, y, has, i) {
+  const t = has(x, y - 1), r = has(x + 1, y), b = has(x, y + 1), l = has(x - 1, y);
+  const x0 = x + (l ? 0 : PAD + i), x1 = x + 1 - (r ? 0 : PAD + i);
+  const y0 = y + (t ? 0 : PAD + i), y1 = y + 1 - (b ? 0 : PAD + i);
+  const rr = Math.max(0, RAD - i);
+  g.roundRect(x0, y0, x1 - x0, y1 - y0, [(!t && !l) ? rr : 0, (!t && !r) ? rr : 0, (!b && !r) ? rr : 0, (!b && !l) ? rr : 0]);
+}
+
+// Hodet: ruta med to spisse ører i de ytre hjørnene og en bue mellom dem.
+function headPath(g, c, d, has, i) {
+  const cx = c[0] + .5, cy = c[1] + .5;
+  // naboer i lokal ramme: venstre/høyre/bak
+  const L = rotPt(0, 0, d, -1, 0), R = rotPt(0, 0, d, 1, 0), B = rotPt(0, 0, d, 0, 1);
+  const hl = has(c[0] + Math.round(L[0]), c[1] + Math.round(L[1]));
+  const hr = has(c[0] + Math.round(R[0]), c[1] + Math.round(R[1]));
+  const hb = has(c[0] + Math.round(B[0]), c[1] + Math.round(B[1]));
+  const xl = hl ? -.5 : -.5 + PAD + i, xr = hr ? .5 : .5 - PAD - i;
+  const yt = -.5 + PAD + i, yb = hb ? .5 : .5 - PAD - i;
+  const P = (x, y) => rotPt(cx, cy, d, x, y);
+  const pts = [];
+  g.moveTo(...P(xl, yb));
+  g.lineTo(...P(xl, yt - .0));                         // venstre øretupp
+  g.lineTo(...P(-.12, -.2 + i * .6));
+  g.quadraticCurveTo(...P(0, -.26 + i * .6), ...P(.12, -.2 + i * .6));
+  g.lineTo(...P(xr, yt));                              // høyre øretupp
+  g.lineTo(...P(xr, yb));
+  g.closePath();
+}
+
+function silhouette(g, cells, plan, i) {
+  g.beginPath();
+  for (const c of cells) {
+    if (c === plan.head) headPath(g, c, plan.headDir, plan.has, i);
+    else cellRect(g, c[0], c[1], plan.has, i);
+  }
+}
+
+function drawCatArt(g, cells, fur, seed) {
+  const plan = planCat(cells), has = plan.has;
+  // 1. kontur
+  g.fillStyle = INK; silhouette(g, cells, plan, 0); g.fill();
+  // 2. pels
+  g.fillStyle = fur.base; silhouette(g, cells, plan, LINE); g.fill();
+  // innerhjørner: fyll kontur i hakket
+  g.fillStyle = INK;
+  for (const [x, y] of cells) for (const [sx, sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+    if (has(x + sx, y) && has(x, y + sy) && !has(x + sx, y + sy)) {
+      const w = PAD + LINE;
+      g.beginPath();
+      g.rect(sx < 0 ? x : x + 1 - w, sy < 0 ? y : y + 1 - w, w, w);
+      g.fill();
+    }
+  }
+  // 3. mønster, klippet til pelsen
+  g.save(); silhouette(g, cells, plan, LINE); g.clip();
+  const rnd = seeded(seed);
+  if (fur.pattern === 'tabby') {
+    g.strokeStyle = fur.dark; g.lineCap = 'round'; g.lineWidth = .085;
+    for (const c of cells) for (const d of DIRS) {
+      if (has(c[0] + d[0], c[1] + d[1])) continue;
+      if (c === plan.head) continue;
+      for (const s of [-.2, .16]) {
+        const a = rotPt(c[0] + .5, c[1] + .5, d, s, -.5), b = rotPt(c[0] + .5, c[1] + .5, d, s + .03, -.22);
+        g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+      }
+    }
+    const h = plan.head, P = (x, y) => rotPt(h[0] + .5, h[1] + .5, plan.headDir, x, y);
+    for (const x of [-.09, 0, .09]) { g.beginPath(); g.moveTo(...P(x, -.27)); g.lineTo(...P(x * 1.2, -.16)); g.stroke(); }
+  } else if (fur.pattern === 'calico') {
+    for (const c of cells) {
+      if (rnd() < .35) continue;
+      g.fillStyle = rnd() < .5 ? fur.dark : fur.dark2;
+      g.beginPath(); g.ellipse(c[0] + .2 + rnd() * .6, c[1] + .2 + rnd() * .6, .3 + rnd() * .2, .25 + rnd() * .2, rnd() * 3, 0, 7); g.fill();
+    }
+  } else if (fur.pattern === 'points') {
+    g.fillStyle = fur.dark; g.globalAlpha = .85;
+    const h = plan.head, P = (x, y) => rotPt(h[0] + .5, h[1] + .5, plan.headDir, x, y);
+    g.beginPath(); g.ellipse(...P(0, .1), .3, .24, 0, 0, 7); g.fill();
+    for (const x of [-.36, .36]) { g.beginPath(); g.moveTo(...P(x * 1.4, -.6)); g.lineTo(...P(x * .45, -.3)); g.lineTo(...P(x * 1.4, -.05)); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  g.restore();
+
+  const head = plan.head, hd = plan.headDir;
+  const H = (x, y) => rotPt(head[0] + .5, head[1] + .5, hd, x, y);
+  const ang = Math.atan2(hd[1], hd[0]) + Math.PI / 2;
+  // 4. hale: krøll over rumpa
+  if (plan.tail) {
+    const t = plan.tail, T = (x, y) => rotPt(t[0] + .5, t[1] + .5, plan.tailDir, x, y);
+    const path = () => { g.beginPath(); g.moveTo(...T(-.18, .3)); g.bezierCurveTo(...T(.38, .2), ...T(.34, -.34), ...T(.02, -.3)); };
+    g.lineCap = 'round';
+    const dark = fur.pattern === 'tuxedo';
+    path(); g.strokeStyle = dark ? '#6e5c64' : INK; g.lineWidth = .24; g.stroke();
+    path(); g.strokeStyle = fur.pattern === 'points' ? fur.dark : fur.base; g.lineWidth = .12; g.stroke();
+    if (fur.pattern === 'tabby') { g.strokeStyle = fur.dark; g.lineWidth = .1; g.setLineDash([.06, .09]); path(); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = fur.light; g.beginPath(); g.arc(...T(.03, -.3), .075, 0, 7); g.fill();
+  }
+  // 5. poter i de andre endene
+  plan.paws.forEach((c, k) => {
+    const d = plan.pawDirs[k], Q = (x, y) => rotPt(c[0] + .5, c[1] + .5, d, x, y);
+    const a = Math.atan2(d[1], d[0]) + Math.PI / 2;
+    for (const x of [-.16, .16]) {
+      g.fillStyle = fur.light; g.strokeStyle = INK; g.lineWidth = .045;
+      g.beginPath(); g.ellipse(...Q(x, -.27), .13, .1, a, 0, 7); g.fill(); g.stroke();
+      g.beginPath();
+      for (const tx of [-.045, .045]) { g.moveTo(...Q(x + tx, -.37 + .03)); g.lineTo(...Q(x + tx, -.3 + .03)); }
+      g.lineWidth = .025; g.stroke();
+    }
+  });
+  // 6. ansikt
+  g.fillStyle = '#ff9fb6';
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(...H(s * .36, -.36)); g.lineTo(...H(s * .19, -.22)); g.lineTo(...H(s * .36, -.14)); g.fill(); }
+  if (fur.light && fur.pattern !== 'solid') { g.fillStyle = fur.light; g.beginPath(); g.ellipse(...H(0, .25), .24, .17, ang, 0, 7); g.fill(); }
+  for (const s of [-1, 1]) {
+    const ex = s * .19, ey = .04;
+    if (fur.pattern === 'tuxedo') { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(...H(ex, ey), .13, .145, ang, 0, 7); g.fill(); }
+    g.fillStyle = INK; g.beginPath(); g.ellipse(...H(ex, ey), .11, .125, ang, 0, 7); g.fill();
+    g.fillStyle = fur.iris; g.beginPath(); g.ellipse(...H(ex, ey + .02), .08, .095, ang, 0, 7); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.arc(...H(ex, ey + .03), .045, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(...H(ex - s * .03, ey - .04), .033, 0, 7); g.fill();
+    g.beginPath(); g.arc(...H(ex + s * .035, ey + .05), .015, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,120,150,.45)'; g.beginPath(); g.ellipse(...H(s * .34, .22), .075, .05, ang, 0, 7); g.fill();
+  }
+  g.fillStyle = '#ff7f9c'; g.beginPath(); g.moveTo(...H(-.055, .17)); g.lineTo(...H(.055, .17)); g.lineTo(...H(0, .22)); g.fill();
+  g.strokeStyle = INK; g.lineWidth = .032; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(...H(0, .22)); g.quadraticCurveTo(...H(-.035, .3), ...H(-.1, .26));
+  g.moveTo(...H(0, .22)); g.quadraticCurveTo(...H(.035, .3), ...H(.1, .26)); g.stroke();
+  g.strokeStyle = fur.pattern === 'tuxedo' ? 'rgba(255,255,255,.7)' : 'rgba(59,36,24,.55)'; g.lineWidth = .018;
+  for (const s of [-1, 1]) for (const dy of [-.03, .03]) {
+    g.beginPath(); g.moveTo(...H(s * .26, .24 + dy)); g.lineTo(...H(s * .46, .22 + dy * 2.2)); g.stroke();
+  }
+}
+
+for (const [i, k] of SHAPE_KEYS.entries()) {
   const s = SHAPES[k];
   s.w = Math.max(...s.cells.map(c => c[0])) + 1;
   s.h = Math.max(...s.cells.map(c => c[1])) + 1;
   s.scr = s.cells.map(([x, y]) => [x, s.h - 1 - y]);
-  s.img = new Image();
-  s.img.src = 'cat-' + k + '.png';
+  s.furDef = FURS[s.fur] || FURS.oransje;
+  s.color = s.furDef.base;
+  // Grunnstillingen tegnes én gang.
+  const cv = document.createElement('canvas');
+  cv.width = s.w * PRE; cv.height = s.h * PRE;
+  const g = cv.getContext('2d');
+  g.scale(PRE, PRE);
+  drawCatArt(g, s.scr, s.furDef, i + 1);
+  s.img = cv;
 }
 
 // Matrise [a,b,c,d]: x' = a·x + c·y,  y' = b·x + d·y   (skjerm, y ned)
@@ -280,8 +482,7 @@ function orient(key, M) {
   const g = cv.getContext('2d');
   g.imageSmoothingQuality = 'high';
   g.setTransform(M[0]*PRE, M[1]*PRE, M[2]*PRE, M[3]*PRE, (MARGIN + tx)*PRE, (MARGIN + ty)*PRE);
-  const side = Math.max(s.w, s.h);
-  g.drawImage(s.img, s.w/2 - side/2, s.h/2 - side/2, side, side);
+  g.drawImage(s.img, 0, 0, s.w, s.h);
   const o = { key, M, W, H, cells, canvas: cv, color: s.color };
   orientCache.set(id, o);
   return o;
@@ -467,11 +668,6 @@ function roundRect(g, x, y, w, h, r) {
   g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
-function footprint(x, y, color, alpha) {
-  ctx.globalAlpha = alpha; ctx.fillStyle = color;
-  roundRect(ctx, x*C + 1.5, y*C + 1.5, C - 3, C - 3, C * .22); ctx.fill();
-  ctx.globalAlpha = 1;
-}
 function drawCat(o, x, y, alpha) {
   ctx.globalAlpha = alpha == null ? 1 : alpha;
   ctx.drawImage(o.canvas, (x - MARGIN) * C, (y - MARGIN) * C, (o.W + 2*MARGIN) * C, (o.H + 2*MARGIN) * C);
@@ -489,13 +685,12 @@ function render(now) {
   }
   if (!grid) return;
 
-  // Låste katter: grupper restene av hver katt etter forskyvning. En hel
-  // katt tegnes fritt (med ører og hale), en kappet katt klippes til rutene.
+  // Låste katter: grupper restene av hver katt etter forskyvning. En kappet
+  // katt klippes til rutene som er igjen, og får ny kontur der den ble kuttet.
   const groups = new Map();
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const cell = grid[r][c]; if (!cell) continue;
     const inst = insts.get(cell.id);
-    footprint(c, r, inst.o.color, .32);
     const gk = cell.id + '|' + (c - cell.lx) + '|' + (r - cell.ly);
     let g = groups.get(gk);
     if (!g) groups.set(gk, g = { id: cell.id, inst, x: c - cell.lx, y: r - cell.ly, cells: [] });
@@ -507,6 +702,20 @@ function render(now) {
     ctx.save(); ctx.beginPath();
     for (const [c, r] of g.cells) ctx.rect(c*C, r*C, C, C);
     ctx.clip(); drawCat(g.inst.o, g.x, g.y); ctx.restore();
+    const mine = new Set(g.cells.map(c => c.join(',')));
+    const orig = new Set(g.inst.o.cells.map(([lx, ly]) => (g.x + lx) + ',' + (g.y + ly)));
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, C * LINE * 1.1); ctx.lineCap = 'butt';
+    ctx.beginPath();
+    for (const [c, r] of g.cells) for (const [dx, dy] of DIRS) {
+      const k = (c + dx) + ',' + (r + dy);
+      if (!orig.has(k) || mine.has(k)) continue;   // bare kuttede kanter
+      const e = C * (PAD + LINE) * .65;
+      if (dy === -1) { ctx.moveTo(c*C, r*C + e); ctx.lineTo((c+1)*C, r*C + e); }
+      if (dy === 1)  { ctx.moveTo(c*C, (r+1)*C - e); ctx.lineTo((c+1)*C, (r+1)*C - e); }
+      if (dx === -1) { ctx.moveTo(c*C + e, r*C); ctx.lineTo(c*C + e, (r+1)*C); }
+      if (dx === 1)  { ctx.moveTo((c+1)*C - e, r*C); ctx.lineTo((c+1)*C - e, (r+1)*C); }
+    }
+    ctx.stroke();
   }
 
   // Rader som forsvinner
@@ -528,7 +737,6 @@ function render(now) {
       ctx.setLineDash([]);
       drawCat(cur.o, cur.x, gy, .16);
     }
-    for (const [cx, cy] of cur.o.cells) footprint(cur.x + cx, cur.y + cy, cur.o.color, .45);
     drawCat(cur.o, cur.x, cur.y);
   }
 }
@@ -664,18 +872,18 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) setPa
 
 if (window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
 
-// Kattene på startskjermen
-for (const k of SHAPE_KEYS) {
-  const im = document.createElement('img'); im.src = 'cat-' + k + '.png'; im.alt = '';
-  $('parade').appendChild(im);
+// Kattene på startskjermen og på sluttskjermen
+function catCanvas(key, size) {
+  const o = orient(key, spawnMatrix(key)), cv = document.createElement('canvas');
+  const sc = size / Math.max(o.W, o.H);
+  cv.width = Math.round(o.W * sc * 2); cv.height = Math.round(o.H * sc * 2);
+  cv.style.width = o.W * sc + 'px'; cv.style.height = o.H * sc + 'px';
+  cv.getContext('2d').drawImage(o.canvas, 0, 0, cv.width, cv.height);
+  return cv;
 }
+for (const k of SHAPE_KEYS.filter(k => !k.endsWith('-s'))) $('parade').appendChild(catCanvas(k, 72));
+$('overCat').appendChild(catCanvas('blob', 110));
 toStart();
-
-// Vent til bildene er lastet før kattene forhåndstegnes.
-$('btnStart').disabled = true;
-Promise.all(SHAPE_KEYS.map(k => SHAPES[k].img.decode().catch(() => {}))).then(() => {
-  $('btnStart').disabled = false;
-});
 requestAnimationFrame(frame);
 </script>
 </body>
