@@ -4,12 +4,12 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Kattestabel — LRNify</title>
-<meta name="claude:search" content="Et fallende-klosser-spill der brikkene er søte tegnede katter. Spilleren flytter og roterer kattene og fyller hele rader for å tømme dem. Varm kremfarget stil med brune rammer, poeng, nivå og knapper for mobil.">
+<meta name="claude:search" content="Et fallende-klosser-spill der spilleren flytter og roterer brikker og fyller hele rader for å tømme dem. Brikkene er søte tegnede katter, eller selvlysende nerveceller med akson og endeknopper i universet Nervesystemet. Varm kremfarget eller mørk blågrønn stil, med poeng, nivå og neste brikke.">
 <meta name="description" content="Stable fallende katter. Roter pusene så de passer, og fyll hele rader for å få dem til å forsvinne.">
 <link rel="canonical" href="https://lrnify.no/games/kattestabel/index.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Chewy&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root {
     --ink:#3b2418; --brown:#6d3b25; --muted:#8a6a55; --card:#fffdf8;
@@ -125,6 +125,37 @@
     .pause-long { display:none; } .pause-short { display:inline; }
     header { padding:8px 14px; }
   }
+  .theme-pick { font-weight:800; font-size:.85rem; color:var(--muted); }
+  .theme-pick a { color:inherit; } .theme-pick a.on { color:var(--ink); text-decoration:none; }
+
+  /* ── Tema: Nervesystemet ── */
+  body.tema-nerve {
+    --ink:#e9f5f2; --brown:#2b5261; --muted:#9db9bb; --card:#12303c; --yellow:#fde047;
+    background:
+      radial-gradient(ellipse at 15% 85%, rgba(95,211,198,.16), transparent 45%),
+      radial-gradient(ellipse at 85% 70%, rgba(95,211,198,.12), transparent 40%),
+      radial-gradient(circle at 60% 78%, rgba(253,224,71,.08), transparent 18%),
+      linear-gradient(180deg,#07121a 0%,#0b1820 45%,#0f2a35 100%);
+    background-attachment:fixed;
+  }
+  .tema-nerve h1, .tema-nerve .card h2, .tema-nerve .panel .val, .tema-nerve .toast {
+    font-family:'Barlow Condensed',sans-serif; font-weight:600; letter-spacing:.02em; }
+  .tema-nerve h1 { color:var(--ink); transform:none; text-shadow:0 0 22px rgba(95,211,198,.55); text-transform:uppercase; }
+  .tema-nerve .tagline { color:#fde047; }
+  .tema-nerve .card h2, .tema-nerve .panel .val { color:var(--ink); }
+  .tema-nerve .logo { color:var(--ink); text-shadow:none; }
+  .tema-nerve .back-btn, .tema-nerve .btn-secondary, .tema-nerve .card, .tema-nerve .panel, .tema-nerve .ctl {
+    border-width:2px; border-radius:14px; box-shadow:none; color:var(--ink); }
+  .tema-nerve .btn-primary { background:#fa5c66; color:#14232b; border:2px solid #fa5c66; border-radius:14px; box-shadow:none; }
+  .tema-nerve .btn-primary:hover { transform:none; box-shadow:0 0 18px rgba(250,92,102,.55); }
+  .tema-nerve .btn-primary:active { transform:translateY(1px); box-shadow:none; }
+  .tema-nerve .back-btn:active, .tema-nerve .btn-secondary:active { transform:translateY(1px); box-shadow:none; }
+  .tema-nerve #board { background:#0b1820; border:2px solid #2b5261; border-radius:14px; box-shadow:0 0 40px rgba(95,211,198,.18); }
+  .tema-nerve kbd { background:#0b1820; border-color:#2b5261; color:var(--ink); }
+  .tema-nerve .overlay { background:rgba(7,18,26,.8); }
+  .tema-nerve .result-grid b, .tema-nerve .new-best { color:#fde047; }
+  .tema-nerve .toast { color:#fde047; text-shadow:0 0 14px rgba(253,224,71,.7), 0 2px 0 #0b1820; font-size:2.3rem; }
+  .tema-nerve .ctl.rot, .tema-nerve .ctl.drop, .tema-nerve .ctl.on { background:#1a4050; }
 </style>
 </head>
 <body>
@@ -137,26 +168,26 @@
 <!-- ════════ START ════════ -->
 <div class="screen active" id="screen-start">
   <div class="center-wrap">
-    <h1>Kattestabel</h1>
-    <p class="tagline">Stable pusene. Fyll radene.</p>
+    <h1 data-t="title">Kattestabel</h1>
+    <p class="tagline" data-t="tagline">Stable pusene. Fyll radene.</p>
     <div class="cat-parade" id="parade" aria-hidden="true"></div>
-    <p class="kicker">Kattene faller ned. Roter dem så de passer, og fyll hele rader for å få dem til å forsvinne.</p>
-    <button class="btn-primary" id="btnStart">🐾 Start</button>
+    <p class="kicker" data-t="kicker">Kattene faller ned. Roter dem så de passer, og fyll hele rader for å få dem til å forsvinne.</p>
+    <button class="btn-primary" id="btnStart" data-t="start">🐾 Start</button>
     <p class="best-line" id="bestLine" hidden></p>
 
     <div class="card">
       <h2>Slik styrer du</h2>
       <div class="keys">
-        <span><kbd>←</kbd> <kbd>→</kbd></span><span>Flytt katten</span>
+        <span><kbd>←</kbd> <kbd>→</kbd></span><span>Flytt <span data-t="piece">katten</span></span>
         <span><kbd>↑</kbd> / <kbd>X</kbd></span><span>Roter 90° med klokka</span>
         <span><kbd>Z</kbd></span><span>Roter 90° mot klokka</span>
         <span><kbd>↓</kbd></span><span>Fall raskere</span>
-        <span><kbd>Mellomrom</kbd></span><span>Slipp katten helt ned</span>
+        <span><kbd>Mellomrom</kbd></span><span>Slipp <span data-t="piece">katten</span> helt ned</span>
         <span><kbd>P</kbd></span><span>Pause</span>
       </div>
       <p class="touch-note">På nettbrett og mobil: bruk knappene under brettet, eller dra på brettet og trykk for å rotere.</p>
     </div>
-
+    <p class="theme-pick">Univers: <a href="?tema=katter" data-theme="katter">Katter</a> · <a href="?tema=nervesystemet" data-theme="nervesystemet">Nervesystemet</a></p>
   </div>
 </div>
 
@@ -174,7 +205,7 @@
       </div>
       <div class="overlay" id="overOverlay" hidden>
         <div class="card">
-          <h2>Stabelen er full!</h2>
+          <h2 data-t="over">Stabelen er full!</h2>
           <div id="overCat" aria-hidden="true"></div>
           <p class="new-best" id="newBest" hidden>Ny rekord!</p>
           <div class="result-grid">
@@ -350,10 +381,10 @@ function headPath(g, c, d, has, i) {
   g.closePath();
 }
 
-function silhouette(g, cells, plan, i) {
+function silhouette(g, cells, plan, i, ears = true) {
   g.beginPath();
   for (const c of cells) {
-    if (c === plan.head) headPath(g, c, plan.headDir, plan.has, i);
+    if (ears && c === plan.head) headPath(g, c, plan.headDir, plan.has, i);
     else cellRect(g, c[0], c[1], plan.has, i);
   }
 }
@@ -454,19 +485,156 @@ function drawCatArt(g, cells, fur, seed) {
   }
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+   NERVESYSTEMET — hver kloss er en nervecelle
+   Hodet blir cellekroppen med kjerne og dendritter, kroppen blir aksonet
+   med myelin og gule nerveimpulser, og endene blir endeknopper.
+   ══════════════════════════════════════════════════════════════════════ */
+const NERVE_SKINS = [
+  { glow:'#5fd3c6' },   // blågrønn, som cellene på forsiden
+  { glow:'#60a5fa' },   // sensorisk
+  { glow:'#fa5c66' },   // motorisk
+  { glow:'#fde047' },   // signal
+  { glow:'#a78bfa' },   // mellomnevron
+  { glow:'#4ade80' },
+  { glow:'#f3efe4' },
+];
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+
+function drawNeuronArt(g, cells, sk, seed) {
+  const plan = planCat(cells), has = plan.has, key = c => c.join(',');
+  const MEM = .06;
+  // 1. cellemembran og innhold
+  g.fillStyle = sk.glow; silhouette(g, cells, plan, 0, false); g.fill();
+  g.fillStyle = '#0e2530'; silhouette(g, cells, plan, MEM, false); g.fill();
+  g.fillStyle = hexA(sk.glow, .16); g.fill();
+  g.fillStyle = sk.glow;
+  for (const [x, y] of cells) for (const [sx, sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+    if (has(x + sx, y) && has(x, y + sy) && !has(x + sx, y + sy)) {
+      const w = PAD + MEM;
+      g.fillRect(sx < 0 ? x : x + 1 - w, sy < 0 ? y : y + 1 - w, w, w);
+    }
+  }
+  g.save(); silhouette(g, cells, plan, MEM, false); g.clip();
+
+  // 2. aksonet: et tre fra cellekroppen ut til alle ender
+  const par = new Map([[key(plan.head), null]]), q = [plan.head], segs = [];
+  while (q.length) {
+    const c = q.shift();
+    for (const [dx, dy] of DIRS) {
+      const n = [c[0] + dx, c[1] + dy];
+      if (!has(...n) || par.has(key(n))) continue;
+      par.set(key(n), c); q.push(n); segs.push([c, n]);
+    }
+  }
+  const mid = c => [c[0] + .5, c[1] + .5];
+  const ends = [plan.tail, ...plan.paws].filter(Boolean);
+  const endDirs = [plan.tailDir, ...plan.pawDirs];
+  const line = (a, b) => { g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); };
+  g.lineCap = 'round';
+  g.strokeStyle = hexA(sk.glow, .35); g.lineWidth = .3;
+  for (const [a, b] of segs) line(mid(a), mid(b));
+  g.strokeStyle = sk.glow; g.lineWidth = .1;
+  for (const [a, b] of segs) line(mid(a), mid(b));
+  ends.forEach((c, k) => line(mid(c), rotPt(c[0] + .5, c[1] + .5, endDirs[k], 0, -.22)));
+  // myelin: lyse skjeder med små mellomrom (der signalet hopper)
+  g.lineCap = 'butt'; g.strokeStyle = '#e9f5f2'; g.lineWidth = .2; g.setLineDash([.3, .13]);
+  for (const [a, b] of segs) {
+    if (a === plan.head) { const m = mid(a), n = mid(b); line([m[0] + (n[0] - m[0]) * .45, m[1] + (n[1] - m[1]) * .45], n); }
+    else line(mid(a), mid(b));
+  }
+  g.setLineDash([]);
+
+  // 3. endeknopper i alle ender som ikke er cellekroppen
+  ends.forEach((c, k) => {
+    const E = (x, y) => rotPt(c[0] + .5, c[1] + .5, endDirs[k], x, y);
+    g.strokeStyle = sk.glow; g.lineWidth = .05; g.lineCap = 'round';
+    for (const x of [-.2, 0, .2]) line(E(0, -.18), E(x, -.31 + Math.abs(x) * .2));
+    for (const x of [-.2, 0, .2]) {
+      g.fillStyle = '#fde047'; g.beginPath(); g.arc(...E(x, -.31 + Math.abs(x) * .2), .065, 0, 7); g.fill();
+      g.fillStyle = '#fff8c4'; g.beginPath(); g.arc(...E(x - .02, -.33 + Math.abs(x) * .2), .022, 0, 7); g.fill();
+    }
+  });
+
+  // 4. nerveimpulser: gule lysprikker langs aksonet
+  const rnd = seeded(seed);
+  const pulses = segs.filter(([a]) => a !== plan.head);
+  for (let i = 0; i < Math.min(2, pulses.length); i++) {
+    const [a, b] = pulses[Math.floor(rnd() * pulses.length)], m = mid(a), n = mid(b), t = .3 + rnd() * .4;
+    const p = [m[0] + (n[0] - m[0]) * t, m[1] + (n[1] - m[1]) * t];
+    const gr = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], .22);
+    gr.addColorStop(0, 'rgba(253,224,71,.95)'); gr.addColorStop(.35, 'rgba(253,224,71,.45)'); gr.addColorStop(1, 'rgba(253,224,71,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(p[0], p[1], .22, 0, 7); g.fill();
+    g.fillStyle = '#fffbe0'; g.beginPath(); g.arc(p[0], p[1], .045, 0, 7); g.fill();
+  }
+
+  // 5. cellekroppen med dendritter og kjerne
+  const h = plan.head, hc = mid(h);
+  g.strokeStyle = sk.glow; g.lineCap = 'round';
+  for (const d of DIRS) {
+    if (has(h[0] + d[0], h[1] + d[1])) continue;
+    const D = (x, y) => rotPt(hc[0], hc[1], d, x, y);
+    g.lineWidth = .07; line(D(0, -.2), D(0, -.36));
+    g.lineWidth = .04; line(D(0, -.34), D(-.14, -.45)); line(D(0, -.34), D(.13, -.46));
+    line(D(.1, -.2), D(.27, -.33)); line(D(-.1, -.2), D(-.28, -.31));
+  }
+  const gr = g.createRadialGradient(hc[0] - .06, hc[1] - .06, .02, hc[0], hc[1], .27);
+  gr.addColorStop(0, '#f3fffb'); gr.addColorStop(.45, sk.glow); gr.addColorStop(1, hexA(sk.glow, .85));
+  g.fillStyle = gr; g.beginPath(); g.arc(hc[0], hc[1], .25, 0, 7); g.fill();
+  g.fillStyle = 'rgba(14,37,48,.7)'; g.beginPath(); g.arc(hc[0] + .02, hc[1] + .03, .1, 0, 7); g.fill();
+  g.fillStyle = '#fde047'; g.beginPath(); g.arc(hc[0] + .05, hc[1] + .01, .03, 0, 7); g.fill();
+  g.restore();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   TEMAER — velg med ?tema=nervesystemet eller #nervesystemet i adressen
+   ══════════════════════════════════════════════════════════════════════ */
+const THEMES = {
+  katter: {
+    draw: drawCatArt,
+    skin: (key, i) => FURS[SHAPES[key].fur] || FURS.oransje,
+    cut: INK, dot: 'rgba(166,95,53,.13)', flash: 'rgba(255,251,235,', ghost: 'rgba(109,59,37,.45)',
+    text: {
+      doc: 'Kattestabel', title: 'Kattestabel', tagline: 'Stable pusene. Fyll radene.',
+      kicker: 'Kattene faller ned. Roter dem så de passer, og fyll hele rader for å få dem til å forsvinne.',
+      start: '🐾 Start', piece: 'katten', over: 'Stabelen er full!',
+      toasts: ['', 'Rad!', 'Dobbel!', 'Trippel!', 'Kattastrofe!'], showcase: 'blob',
+    },
+  },
+  nervesystemet: {
+    draw: drawNeuronArt,
+    skin: (key, i) => NERVE_SKINS[i % NERVE_SKINS.length],
+    cut: '#5fd3c6', dot: 'rgba(95,211,198,.16)', flash: 'rgba(253,224,71,', ghost: 'rgba(233,245,242,.45)',
+    bodyClass: 'tema-nerve',
+    text: {
+      doc: 'Signalstabel', title: 'Signalstabel', tagline: 'Koble nervecellene. Send signalet videre.',
+      kicker: 'Nervecellene faller ned. Roter dem så de passer, og fyll hele rader. En full rad sender en nerveimpuls og forsvinner.',
+      start: '⚡ Start', piece: 'nervecella', over: 'Kortslutning!',
+      toasts: ['', 'Impuls!', 'Synapse!', 'Refleks!', 'Lynrask refleks!'], showcase: 'T4',
+    },
+  },
+};
+const THEME_ID = (() => {
+  const q = new URLSearchParams(location.search).get('tema'), h = location.hash.slice(1);
+  return THEMES[q] ? q : THEMES[h] ? h : 'katter';
+})();
+const THEME = THEMES[THEME_ID];
+
 for (const [i, k] of SHAPE_KEYS.entries()) {
   const s = SHAPES[k];
   s.w = Math.max(...s.cells.map(c => c[0])) + 1;
   s.h = Math.max(...s.cells.map(c => c[1])) + 1;
   s.scr = s.cells.map(([x, y]) => [x, s.h - 1 - y]);
-  s.furDef = FURS[s.fur] || FURS.oransje;
-  s.color = s.furDef.base;
+  s.skin = THEME.skin(k, i);
   // Grunnstillingen tegnes én gang.
   const cv = document.createElement('canvas');
   cv.width = s.w * PRE; cv.height = s.h * PRE;
   const g = cv.getContext('2d');
   g.scale(PRE, PRE);
-  drawCatArt(g, s.scr, s.furDef, i + 1);
+  THEME.draw(g, s.scr, s.skin, i + 1);
   s.img = cv;
 }
 
@@ -516,7 +684,7 @@ let dropAcc = 0, lockAcc = 0, lockResets = 0;
 let clearing = null;    // { rows, t }
 let flashT = 0;
 
-const BEST_KEY = 'lrnify-kattestabel-best';
+const BEST_KEY = 'lrnify-kattestabel-best' + (THEME_ID === 'katter' ? '' : '-' + THEME_ID);
 const getBest = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } catch { return 0; } };
 const setBest = v => { try { localStorage.setItem(BEST_KEY, String(v)); } catch {} };
 
@@ -623,8 +791,8 @@ function lockPiece() {
     clearing = { rows: full, t: performance.now() };
     const base = [0, 100, 300, 500, 800, 1200][Math.min(full.length, 5)];
     score += base * level;
-    const words = ['', 'Rad!', 'Dobbel!', 'Trippel!', 'Kattastrofe!'];
-    toast((words[full.length] || 'Kattastrofe!') + ' +' + base * level);
+    const words = THEME.text.toasts;
+    toast((words[full.length] || words[words.length - 1]) + ' +' + base * level);
     updateHud();
   } else {
     updateHud();
@@ -701,7 +869,7 @@ function render(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   // rutenett
-  ctx.fillStyle = 'rgba(166,95,53,.13)';
+  ctx.fillStyle = THEME.dot;
   for (let r = 1; r < ROWS; r++) for (let c = 1; c < COLS; c++) {
     ctx.beginPath(); ctx.arc(c*C, r*C, Math.max(1.2, C*.05), 0, Math.PI*2); ctx.fill();
   }
@@ -726,7 +894,7 @@ function render(now) {
     ctx.clip(); drawCat(g.inst.o, g.x, g.y); ctx.restore();
     const mine = new Set(g.cells.map(c => c.join(',')));
     const orig = new Set(g.inst.o.cells.map(([lx, ly]) => (g.x + lx) + ',' + (g.y + ly)));
-    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, C * LINE * 1.1); ctx.lineCap = 'butt';
+    ctx.strokeStyle = THEME.cut; ctx.lineWidth = Math.max(1.5, C * LINE * 1.1); ctx.lineCap = 'butt';
     ctx.beginPath();
     for (const [c, r] of g.cells) for (const [dx, dy] of DIRS) {
       const k = (c + dx) + ',' + (r + dy);
@@ -743,7 +911,7 @@ function render(now) {
   // Rader som forsvinner
   if (clearing) {
     const k = Math.min(1, (now - clearing.t) / CLEAR_MS);
-    ctx.fillStyle = 'rgba(255,251,235,' + (0.35 + 0.6 * k) + ')';
+    ctx.fillStyle = THEME.flash + (0.35 + 0.6 * k) + ')';
     for (const r of clearing.rows) ctx.fillRect(0, r*C, W, C);
   }
 
@@ -751,7 +919,7 @@ function render(now) {
     // skygge der katten lander
     let gy = cur.y; while (!collides(cur.o, cur.x, gy + 1)) gy++;
     if (gy !== cur.y) {
-      ctx.setLineDash([C*.18, C*.12]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(109,59,37,.45)';
+      ctx.setLineDash([C*.18, C*.12]); ctx.lineWidth = 2; ctx.strokeStyle = THEME.ghost;
       for (const [cx, cy] of cur.o.cells) {
         if (gy + cy < 0) continue;
         roundRect(ctx, (cur.x+cx)*C + 3, (gy+cy)*C + 3, C - 6, C - 6, C * .2); ctx.stroke();
@@ -904,7 +1072,19 @@ function catCanvas(key, size) {
   return cv;
 }
 for (const k of Object.keys(BASIC)) $('parade').appendChild(catCanvas(k, 64));
-$('overCat').appendChild(catCanvas('blob', 110));
+$('overCat').appendChild(catCanvas(THEME.text.showcase, 110));
+// Temaets tekster og utseende
+document.title = THEME.text.doc + ' — LRNify';
+document.querySelectorAll('[data-t]').forEach(el => { el.textContent = THEME.text[el.dataset.t]; });
+if (THEME.bodyClass) document.body.classList.add(THEME.bodyClass);
+document.querySelectorAll('.theme-pick a').forEach(a => {
+  if (a.dataset.theme === THEME_ID) a.classList.add('on');
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    try { history.replaceState(null, '', location.pathname + '#' + a.dataset.theme); } catch { location.hash = a.dataset.theme; }
+    location.reload();
+  });
+});
 toStart();
 requestAnimationFrame(frame);
 </script>
