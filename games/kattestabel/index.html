@@ -215,7 +215,7 @@
    rutene.
    ══════════════════════════════════════════════════════════════════════ */
 
-const COLS = 12, ROWS = 20;
+const COLS = 10, ROWS = 20;
 const PRE = 72;          // piksler per rute i forhåndstegnede katter
 const MARGIN = 0;        // kattene holder seg inne i rutene sine
 const LOCK_MS = 500, CLEAR_MS = 320, MAX_LOCK_RESETS = 15;
@@ -236,12 +236,26 @@ const FURS = {
 };
 
 /* ── Klosser ──────────────────────────────────────────────────────────
-   Slik legger du til en ny kloss: legg til én linje her. Rutene er [x, y],
-   der y går OPPOVER (rad 0 er nederst). Velg en pels fra FURS. Hodet havner
-   i en ende av klossen og halen i den andre enden, helt av seg selv. Klosser
-   kan ha hvor mange ruter som helst. «-s» er speilvendt utgave.
+   Slik legger du til en ny kloss: legg til én linje i BASIC eller SPECIAL.
+   Rutene er [x, y], der y går OPPOVER (rad 0 er nederst). Velg en pels fra
+   FURS. Hodet havner i en ende av klossen og halen i den andre, helt av seg
+   selv. Klosser kan ha hvor mange ruter som helst.
+
+   BASIC:   de vanlige firerute-klossene. Hver av dem kommer én gang per runde
+            med sju klosser.
+   SPECIAL: rare katter med fem og seks ruter. SPECIAL_PER_BAG av dem blandes
+            inn i hver runde. Sett tallet til 0 for å skru dem av.
    ──────────────────────────────────────────────────────────────────── */
-const SHAPES = {
+const BASIC = {
+  'I':  { cells:[[0,0],[0,1],[0,2],[0,3]],   fur:'oransje'  },
+  'O':  { cells:[[0,0],[1,0],[0,1],[1,1]],   fur:'hvit'     },
+  'T4': { cells:[[0,1],[1,1],[2,1],[1,0]],   fur:'graa'     },
+  'S':  { cells:[[0,0],[1,0],[1,1],[2,1]],   fur:'calico'   },
+  'Z':  { cells:[[0,1],[1,1],[1,0],[2,0]],   fur:'svart'    },
+  'J':  { cells:[[1,0],[1,1],[1,2],[0,0]],   fur:'brun'     },
+  'L4': { cells:[[0,0],[0,1],[0,2],[1,0]],   fur:'siameser' },
+};
+const SPECIAL = {
   'L':         { cells:[[0,0],[0,1],[0,2],[0,3],[1,0]],       fur:'oransje'  },
   'L-s':       { cells:[[0,0],[1,0],[1,1],[1,2],[1,3]],       fur:'graa'     },
   'trapp':     { cells:[[0,0],[0,1],[1,1],[1,2],[1,3]],       fur:'calico'   },
@@ -259,6 +273,8 @@ const SHAPES = {
   'T':         { cells:[[0,2],[1,0],[1,1],[1,2],[2,0],[2,2]], fur:'brun'     },
   'T-s':       { cells:[[0,0],[0,2],[1,0],[1,1],[1,2],[2,2]], fur:'hvit'     },
 };
+const SPECIAL_PER_BAG = 1;
+const SHAPES = { ...BASIC, ...SPECIAL };
 const SHAPE_KEYS = Object.keys(SHAPES);
 
 /* ── Kattetegning ── */
@@ -505,7 +521,13 @@ const getBest = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } cat
 const setBest = v => { try { localStorage.setItem(BEST_KEY, String(v)); } catch {} };
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function takeKey() { if (!bag.length) bag = shuffle(SHAPE_KEYS.slice()); return bag.pop(); }
+function takeKey() {
+  if (!bag.length) {
+    const special = shuffle(Object.keys(SPECIAL)).slice(0, SPECIAL_PER_BAG);
+    bag = shuffle(Object.keys(BASIC).concat(special));
+  }
+  return bag.pop();
+}
 
 function newGame() {
   grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -881,7 +903,7 @@ function catCanvas(key, size) {
   cv.getContext('2d').drawImage(o.canvas, 0, 0, cv.width, cv.height);
   return cv;
 }
-for (const k of SHAPE_KEYS.filter(k => !k.endsWith('-s'))) $('parade').appendChild(catCanvas(k, 72));
+for (const k of Object.keys(BASIC)) $('parade').appendChild(catCanvas(k, 64));
 $('overCat').appendChild(catCanvas('blob', 110));
 toStart();
 requestAnimationFrame(frame);
