@@ -663,8 +663,8 @@ function drawHost() {
     body = `<section class="card"><h2>Resultat</h2><p class="small">Bare du ser hele listen før den er avslørt på skjermen.</p>${leaderboardHTML(g, true)}</section>`;
   }
   const [act, label] = hostStep(g);
-  const noTeams = act === 'start' && !teams.length;
-  paint(shell(`${hostError ? `<p class="notice">${esc(hostError)}</p>` : ''}${body}<div class="host-bar"><button class="btn primary btn-big" data-act="${act}" ${hostBusy || noTeams ? 'disabled' : ''}>${label}</button></div><p class="center"><button class="btn danger small" data-act="stop">Stopp og start ny lobby</button></p>`, { tag, cls: 'host' }), () => {
+  const hint = act === 'start' && !teams.length ? '<p class="small center">Ingen spillere er med ennå, men du kan starte likevel.</p>' : '';
+  paint(shell(`${hostError ? `<p class="notice">${esc(hostError)}</p>` : ''}<div class="host-bar"><button class="btn primary btn-big" data-act="${act}" ${hostBusy ? 'disabled' : ''}>${label}</button>${hint}</div>${body}<p class="center"><button class="btn danger small" data-act="stop">Stopp og start ny lobby</button></p>`, { tag, cls: 'host' }), () => {
     tick();
     $$('[data-act]').forEach(b => b.onclick = () => hostAction(b.dataset.act));
     $$('[data-ov]').forEach(b => b.onclick = () => {
