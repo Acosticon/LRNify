@@ -1,8 +1,6 @@
-// SIKKER FASIT-MODUL — kun for /host.
-// Denne filen inneholder riktige svar og skal ALDRI importeres fra
-// spiller- eller storskjerm-visningen. app.js henter den kun via
-// dynamic import() når ruten er "host", slik at telefonene aldri
-// laster ned dette innholdet over nettet.
+// FASIT-MODUL — inneholder riktige svar. Skal ALDRI importeres av spiller-
+// visningen (#/play). app.js henter den med dynamisk import() kun for vert og
+// skjerm (skjermen trenger Spotify-ID-en, men viser aldri fasit før «Vis fasit»).
 
 export const SONGS = [
   { id: 1, year: 2011, title: 'Rolling in the Deep', artist: 'Adele',

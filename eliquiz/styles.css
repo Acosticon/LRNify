@@ -127,3 +127,58 @@ button,input{font:inherit} button{cursor:pointer}
 @media(prefers-reduced-motion:reduce){
   #bgButterflies img,.podium-slot.newly,.podium-slot.place-1.newly,.podium-table-in{animation:none}
 }
+
+/* ── Roller (forside, vert, skjerm) ── */
+.center{text-align:center}
+.switch-role{text-align:center;margin:28px 0 8px;font-size:.85rem}
+.switch-role a{color:var(--muted)}
+a.btn{color:inherit;text-decoration:none;display:inline-flex;align-items:center}
+.role-list{display:grid;gap:14px;max-width:520px;margin:20px auto 0}
+.role-btn{display:flex;align-items:center;gap:16px;text-align:left;border:2px solid var(--line);border-radius:20px;background:white;padding:18px;box-shadow:4px 4px 0 var(--line)}
+.role-btn:active,.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+.role-btn b{display:block;font-size:1.4rem}
+.role-emoji{font-size:2.4rem;line-height:1}
+.steps{padding-left:1.3em;margin:0;line-height:1.7}
+.fasit{margin:.2em 0;color:var(--purple)}
+.host{padding-bottom:110px}
+.host-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--cream);border-top:2px solid var(--line)}
+.host-bar .btn{display:block;width:100%;max-width:600px;margin:auto}
+.host-score{border-top:1px solid #ddd;padding:12px 0}
+.host-chips{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.host-chips .answer-chip{overflow-wrap:anywhere;min-width:0}
+.leader>div{min-width:0;overflow-wrap:anywhere}
+.lobby{display:grid;grid-template-columns:minmax(340px,1fr) 1.2fr;gap:18px;align-items:start}
+.screen{max-width:1400px;padding-bottom:84px}
+.screen .qr-box{width:max-content;margin:0 auto}
+.screen .leaderboard{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.screen .team b{font-size:1.2rem}
+.screen .answer-status{font-size:1.6rem}
+.answer-timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.answer-year{border:2px solid var(--line);border-radius:14px;background:white;padding:10px 12px}
+.answer-year .year{color:var(--purple);font-size:1.3rem;margin:0}
+#soundbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;padding:10px 16px;font-weight:800;background:var(--cream);border-top:2px solid var(--line)}
+#soundbar:empty{display:none}
+.finale-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.finale-row .countdown-label{margin:0}
+.my-timeline{display:grid;gap:8px}
+.year-row{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center}
+.year-row .year{margin:0}
+.year-row .song-card,.bank .song-card{width:100%;text-align:left}
+.year-empty{height:44px;border:2px dashed #bbb;border-radius:14px}
+.year-sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--paper);border-top:3px solid var(--line);border-radius:24px 24px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px #0003;text-align:center}
+.year-sheet-title{font-size:1.15rem;margin-bottom:12px}
+.year-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:520px;margin:auto}
+.year-btn{border:2px solid var(--line);border-radius:12px;background:white;font-weight:900;min-height:48px}
+.year-btn.taken{background:var(--yellow)}
+.year-btn.mine{outline:4px solid var(--purple)}
+.sheet-open{padding-bottom:380px}
+.offline::before{content:"Mistet nettet. Kobler til igjen…";position:fixed;top:0;left:0;right:0;z-index:100;padding:10px;text-align:center;font-weight:900;background:#ffd9d9;border-bottom:2px solid var(--line)}
+.hero h1{line-height:1.12;padding-bottom:.06em}
+.icon-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.icon-choice{min-width:0;padding:4px}
+.bottom-bar{position:sticky;bottom:10px;z-index:5}
+.screen .team-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.screen .podium-stage{margin:12px 0}
+.screen .podium-slot{overflow-wrap:anywhere}
+@media(max-width:800px){.lobby{grid-template-columns:1fr}.screen .leaderboard{grid-template-columns:1fr}.answer-timeline{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.leader{transition:none}}
