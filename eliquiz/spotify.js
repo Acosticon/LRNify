@@ -1,4 +1,4 @@
-// Valgfri Spotify-modul for /host.
+// Valgfri Spotify-modul for skjermen (#/skjerm).
 //
 // Bruker Authorization Code + PKCE (ingen client secret i frontend — bare en
 // Client ID som verten selv oppretter gratis på
@@ -77,7 +77,10 @@ export async function beginLogin() {
 export async function handleRedirectCallback() {
   const url = new URL(window.location.href);
   const code = url.searchParams.get('code');
-  if (!code) return false;
+  if (!code) {
+    if (url.searchParams.has('error')) window.history.replaceState({}, '', url.pathname);
+    return false;
+  }
   const verifier = localStorage.getItem(LS_VERIFIER);
   url.searchParams.delete('code');
   url.searchParams.delete('state');
@@ -176,7 +179,7 @@ export async function ensurePlayer() {
     playerReadyPromise = new Promise((resolve, reject) => {
       playerReadyResolve = resolve;
       player = new window.Spotify.Player({
-        name: 'Eliquiz (vert)',
+        name: 'Eliquiz (skjerm)',
         getOAuthToken: cb => getAccessToken().then(cb).catch(() => cb('')),
         volume: 0.85,
       });
@@ -204,6 +207,12 @@ async function apiCall(path, opts = {}) {
     throw new Error(`Spotify API-feil (${res.status}): ${text.slice(0, 200)}`);
   }
   return res;
+}
+
+// Kalles fra et trykk på skjermen, så nettleseren tillater lyd senere.
+export async function activate() {
+  await ensurePlayer();
+  if (player && player.activateElement) await player.activateElement();
 }
 
 let stopTimer = null;
